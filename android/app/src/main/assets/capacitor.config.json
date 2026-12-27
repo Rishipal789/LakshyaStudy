@@ -1,0 +1,14 @@
+{
+	"appId": "com.lakshyastudy.app",
+	"appName": "LakshyaStudy",
+	"webDir": "dist",
+	"backgroundColor": "#060b16",
+	"android": {
+		"allowMixedContent": false,
+		"backgroundColor": "#060b16"
+	},
+	"server": {
+		"androidScheme": "https",
+		"cleartext": false
+	}
+}

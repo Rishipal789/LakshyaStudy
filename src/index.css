@@ -1,0 +1,1332 @@
+@import "tailwindcss";
+@import "katex/dist/katex.min.css";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    --font-sans: "Plus Jakarta Sans", "Noto Sans Devanagari", -apple-system, BlinkMacSystemFont, sans-serif;
+    --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+
+  html {
+    font-family: var(--font-sans);
+    color: #0f172a;
+    background-color: #eef3fb;
+    scroll-behavior: smooth;
+    overscroll-behavior-y: contain;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-text-size-adjust: 100%;
+    text-rendering: optimizeSpeed;
+  }
+
+  html.dark {
+    color-scheme: dark;
+    color: #f1f5f9;
+    background-color: #060b16;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    min-height: 100dvh;
+    background-color: #eef3fb;
+    color: #0f172a;
+    overscroll-behavior-y: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  html.dark body {
+    background-color: #060b16;
+    color: #f1f5f9;
+  }
+
+  /* Eliminate 300ms tap delay and keep gesture hit-testing instant at 120Hz */
+  button,
+  a,
+  [role="button"],
+  [role="tab"],
+  input,
+  select,
+  textarea,
+  label {
+    touch-action: manipulation;
+  }
+
+  .font-mono-num {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .pb-safe-bottom {
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+/* ==========================================================================
+   Ambient Backdrop Aura & Frosted Glassmorphism System (Light + Dark)
+   ========================================================================== */
+
+@keyframes ambientDriftSlow {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(26px, -18px, 0) scale(1.06);
+  }
+}
+
+@keyframes ambientDriftReverse {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(-24px, 22px, 0) scale(1.08);
+  }
+}
+
+.ambient-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+  background:
+    radial-gradient(1200px 680px at 8% -5%, rgba(99, 102, 241, 0.16), transparent 62%),
+    radial-gradient(1000px 620px at 94% 10%, rgba(20, 184, 166, 0.14), transparent 58%),
+    radial-gradient(960px 600px at 45% 102%, rgba(59, 130, 246, 0.12), transparent 60%),
+    linear-gradient(180deg, #f3f7fd 0%, #edf2fa 55%, #f2f5fb 100%);
+}
+
+html.dark .ambient-backdrop {
+  background:
+    radial-gradient(1100px 640px at 10% -6%, rgba(59, 130, 246, 0.22), transparent 60%),
+    radial-gradient(960px 580px at 92% 14%, rgba(20, 184, 166, 0.18), transparent 58%),
+    radial-gradient(980px 620px at 48% 105%, rgba(139, 92, 246, 0.2), transparent 60%),
+    linear-gradient(180deg, #060b16 0%, #091022 52%, #070d1b 100%);
+}
+
+.ambient-orb {
+  position: absolute;
+  border-radius: 9999px;
+  /* Zero filter:blur — multi-stop radial gradients render identically at <0.1ms/frame on mobile GPUs */
+  will-change: transform;
+  transform: translate3d(0, 0, 0);
+  backface-visibility: hidden;
+  pointer-events: none;
+}
+
+.ambient-orb-1 {
+  top: -160px;
+  left: -130px;
+  width: 560px;
+  height: 560px;
+  background: radial-gradient(
+    circle,
+    rgba(99, 102, 241, 0.24) 0%,
+    rgba(59, 130, 246, 0.12) 32%,
+    rgba(59, 130, 246, 0.03) 58%,
+    transparent 74%
+  );
+  animation: ambientDriftSlow 18s ease-in-out infinite;
+}
+
+.ambient-orb-2 {
+  top: 20%;
+  right: -170px;
+  width: 600px;
+  height: 600px;
+  background: radial-gradient(
+    circle,
+    rgba(20, 184, 166, 0.2) 0%,
+    rgba(16, 185, 129, 0.1) 34%,
+    rgba(16, 185, 129, 0.03) 58%,
+    transparent 74%
+  );
+  animation: ambientDriftReverse 22s ease-in-out infinite;
+}
+
+.ambient-orb-3 {
+  bottom: -180px;
+  left: 24%;
+  width: 640px;
+  height: 520px;
+  background: radial-gradient(
+    circle,
+    rgba(168, 85, 247, 0.18) 0%,
+    rgba(245, 158, 11, 0.09) 34%,
+    rgba(168, 85, 247, 0.02) 58%,
+    transparent 74%
+  );
+  animation: ambientDriftSlow 25s ease-in-out infinite;
+}
+
+html.dark .ambient-orb-1 {
+  background: radial-gradient(
+    circle,
+    rgba(59, 130, 246, 0.28) 0%,
+    rgba(99, 102, 241, 0.13) 34%,
+    rgba(59, 130, 246, 0.03) 58%,
+    transparent 74%
+  );
+}
+
+html.dark .ambient-orb-2 {
+  background: radial-gradient(
+    circle,
+    rgba(20, 184, 166, 0.22) 0%,
+    rgba(6, 182, 212, 0.1) 34%,
+    rgba(20, 184, 166, 0.03) 58%,
+    transparent 74%
+  );
+}
+
+html.dark .ambient-orb-3 {
+  background: radial-gradient(
+    circle,
+    rgba(139, 92, 246, 0.24) 0%,
+    rgba(217, 119, 6, 0.09) 34%,
+    rgba(139, 92, 246, 0.03) 58%,
+    transparent 74%
+  );
+}
+
+.ambient-pointer-glow {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 520px;
+  height: 520px;
+  margin-left: -260px;
+  margin-top: -260px;
+  border-radius: 9999px;
+  opacity: 0;
+  background: radial-gradient(
+    circle,
+    rgba(99, 102, 241, 0.15) 0%,
+    rgba(20, 184, 166, 0.07) 34%,
+    transparent 68%
+  );
+  transition: opacity 320ms ease;
+  will-change: transform, opacity;
+  pointer-events: none;
+}
+
+html.dark .ambient-pointer-glow {
+  background: radial-gradient(
+    circle,
+    rgba(96, 165, 250, 0.2) 0%,
+    rgba(45, 212, 191, 0.1) 34%,
+    transparent 68%
+  );
+}
+
+/* Frosted Glass App Chrome (Sidebar, Header, Mobile Dock) — GPU-tuned blur radius */
+.glass-chrome-sidebar {
+  background: rgba(255, 255, 255, 0.84);
+  -webkit-backdrop-filter: blur(12px) saturate(145%);
+  backdrop-filter: blur(12px) saturate(145%);
+  border-color: rgba(203, 213, 225, 0.72);
+  box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.75);
+  transform: translateZ(0);
+}
+
+html.dark .glass-chrome-sidebar {
+  background: rgba(11, 18, 34, 0.82);
+  border-color: rgba(148, 163, 184, 0.14);
+  box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.05);
+}
+
+.glass-chrome-header {
+  background: rgba(255, 255, 255, 0.84);
+  -webkit-backdrop-filter: blur(12px) saturate(145%);
+  backdrop-filter: blur(12px) saturate(145%);
+  border-color: rgba(203, 213, 225, 0.7);
+  box-shadow:
+    0 4px 20px -14px rgba(15, 23, 42, 0.12),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.7);
+  transform: translateZ(0);
+}
+
+html.dark .glass-chrome-header {
+  background: rgba(9, 15, 30, 0.82);
+  border-color: rgba(148, 163, 184, 0.14);
+  box-shadow:
+    0 8px 24px -12px rgba(2, 6, 23, 0.72),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.05);
+}
+
+.glass-chrome-mobile-nav {
+  background: rgba(255, 255, 255, 0.9);
+  -webkit-backdrop-filter: blur(10px) saturate(135%);
+  backdrop-filter: blur(10px) saturate(135%);
+  border-color: rgba(203, 213, 225, 0.75);
+  box-shadow: 0 -6px 20px -14px rgba(15, 23, 42, 0.14);
+  transform: translateZ(0);
+}
+
+html.dark .glass-chrome-mobile-nav {
+  background: rgba(9, 15, 30, 0.9);
+  border-color: rgba(148, 163, 184, 0.14);
+  box-shadow: 0 -8px 24px -12px rgba(2, 6, 23, 0.8);
+}
+
+/* Frosted Glass + Ambient Glow — only top-level surfaces blur on desktop to avoid nested GPU stalls */
+main > div > section.rounded-xl,
+.glass-tile {
+  -webkit-backdrop-filter: blur(10px) saturate(135%);
+  backdrop-filter: blur(10px) saturate(135%);
+}
+
+main section.rounded-xl,
+main div.rounded-xl.border,
+main form.rounded-xl.border,
+main article.rounded-xl.border,
+main div.rounded-2xl.border,
+.glass-tile {
+  box-shadow:
+    0 10px 26px -16px rgba(15, 23, 42, 0.12),
+    0 2px 8px -4px rgba(59, 130, 246, 0.06),
+    inset 0 1px 0 rgba(255, 255, 255, 0.86);
+  contain: layout style;
+  transition:
+    border-color 180ms ease,
+    background-color 180ms ease,
+    transform 160ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+main section.rounded-xl.bg-white,
+main div.rounded-xl.border.bg-white,
+main form.rounded-xl.border.bg-white,
+main article.rounded-xl.border.bg-white,
+main div.rounded-2xl.border.bg-white {
+  background-color: rgba(255, 255, 255, 0.72);
+  border-color: rgba(255, 255, 255, 0.78);
+  outline: 1px solid rgba(203, 213, 225, 0.55);
+  outline-offset: -1px;
+}
+
+main section.rounded-xl:hover,
+main div.rounded-xl.border:hover,
+main form.rounded-xl.border:hover,
+main article.rounded-xl.border:hover,
+main div.rounded-2xl.border:hover,
+.glass-tile:hover {
+  box-shadow:
+    0 16px 36px -16px rgba(37, 99, 235, 0.16),
+    0 4px 16px -6px rgba(15, 23, 42, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.96);
+}
+
+/* Hue-matched ambient glow per semantic tile color (Light Mode) */
+main [class*="border-blue-200"]:is(section, div, form, article).rounded-xl,
+main [class*="border-indigo-200"]:is(section, div, form, article).rounded-xl {
+  box-shadow:
+    0 12px 32px -16px rgba(59, 130, 246, 0.24),
+    0 2px 10px -4px rgba(99, 102, 241, 0.12),
+    inset 0 1px 0 rgba(255, 255, 255, 0.88);
+}
+
+main [class*="border-blue-200"]:is(section, div, form, article).rounded-xl:hover,
+main [class*="border-indigo-200"]:is(section, div, form, article).rounded-xl:hover {
+  box-shadow:
+    0 18px 40px -14px rgba(59, 130, 246, 0.3),
+    0 4px 16px -6px rgba(99, 102, 241, 0.18),
+    inset 0 1px 0 rgba(255, 255, 255, 0.96);
+}
+
+main [class*="border-teal-200"]:is(section, div, form, article).rounded-xl,
+main [class*="border-emerald-200"]:is(section, div, form, article).rounded-xl {
+  box-shadow:
+    0 12px 32px -16px rgba(20, 184, 166, 0.24),
+    0 2px 10px -4px rgba(16, 185, 129, 0.12),
+    inset 0 1px 0 rgba(255, 255, 255, 0.88);
+}
+
+main [class*="border-teal-200"]:is(section, div, form, article).rounded-xl:hover,
+main [class*="border-emerald-200"]:is(section, div, form, article).rounded-xl:hover {
+  box-shadow:
+    0 18px 40px -14px rgba(20, 184, 166, 0.3),
+    0 4px 16px -6px rgba(16, 185, 129, 0.18),
+    inset 0 1px 0 rgba(255, 255, 255, 0.96);
+}
+
+main [class*="border-amber-200"]:is(section, div, form, article).rounded-xl {
+  box-shadow:
+    0 12px 32px -16px rgba(245, 158, 11, 0.22),
+    0 2px 10px -4px rgba(217, 119, 6, 0.1),
+    inset 0 1px 0 rgba(255, 255, 255, 0.88);
+}
+
+main [class*="border-amber-200"]:is(section, div, form, article).rounded-xl:hover {
+  box-shadow:
+    0 18px 40px -14px rgba(245, 158, 11, 0.28),
+    0 4px 16px -6px rgba(217, 119, 6, 0.16),
+    inset 0 1px 0 rgba(255, 255, 255, 0.96);
+}
+
+main [class*="border-violet-200"]:is(section, div, form, article).rounded-xl {
+  box-shadow:
+    0 12px 32px -16px rgba(139, 92, 246, 0.24),
+    0 2px 10px -4px rgba(124, 58, 237, 0.12),
+    inset 0 1px 0 rgba(255, 255, 255, 0.88);
+}
+
+main [class*="border-violet-200"]:is(section, div, form, article).rounded-xl:hover {
+  box-shadow:
+    0 18px 40px -14px rgba(139, 92, 246, 0.32),
+    0 4px 16px -6px rgba(124, 58, 237, 0.18),
+    inset 0 1px 0 rgba(255, 255, 255, 0.96);
+}
+
+main [class*="border-rose-200"]:is(section, div, form, article).rounded-xl {
+  box-shadow:
+    0 12px 32px -16px rgba(244, 63, 94, 0.22),
+    0 2px 10px -4px rgba(225, 29, 72, 0.1),
+    inset 0 1px 0 rgba(255, 255, 255, 0.88);
+}
+
+/* Soft translucent tinted tile gradients in Light Mode so ambient aura softly breathes through */
+main [class*="from-blue-50"]:is(section, div, form, article).rounded-xl,
+main [class*="from-indigo-50"]:is(section, div, form, article).rounded-xl {
+  background-image: linear-gradient(
+    135deg,
+    rgba(239, 246, 255, 0.78) 0%,
+    rgba(238, 242, 255, 0.56) 52%,
+    rgba(255, 255, 255, 0.72) 100%
+  );
+}
+
+main [class*="from-teal-50"]:is(section, div, form, article).rounded-xl,
+main [class*="from-emerald-50"]:is(section, div, form, article).rounded-xl {
+  background-image: linear-gradient(
+    135deg,
+    rgba(240, 253, 250, 0.8) 0%,
+    rgba(236, 253, 245, 0.56) 52%,
+    rgba(255, 255, 255, 0.72) 100%
+  );
+}
+
+main [class*="from-amber-50"]:is(section, div, form, article).rounded-xl {
+  background-image: linear-gradient(
+    135deg,
+    rgba(255, 251, 235, 0.8) 0%,
+    rgba(255, 247, 237, 0.58) 52%,
+    rgba(255, 255, 255, 0.72) 100%
+  );
+}
+
+main [class*="from-violet-50"]:is(section, div, form, article).rounded-xl {
+  background-image: linear-gradient(
+    135deg,
+    rgba(245, 243, 255, 0.8) 0%,
+    rgba(238, 242, 255, 0.56) 52%,
+    rgba(255, 255, 255, 0.72) 100%
+  );
+}
+
+/* KPI strip individual cells: gentle glass hover wash */
+main section.grid > div {
+  transition: background-color 200ms ease;
+}
+
+main section.grid > div:hover {
+  background-color: rgba(255, 255, 255, 0.42);
+}
+
+/* Comprehensive dark-theme surface, glass, ambient glow, border, and typography refinements */
+html.dark .bg-\[\#F8FAFC\] {
+  background-color: transparent !important;
+}
+
+html.dark .text-\[\#0F172A\] {
+  color: #f1f5f9 !important;
+}
+
+html.dark .bg-white {
+  background-color: rgba(15, 23, 42, 0.64) !important;
+}
+
+html.dark .bg-white\/95 {
+  background-color: rgba(11, 18, 34, 0.76) !important;
+}
+
+html.dark .bg-slate-50,
+html.dark .bg-slate-50\/70,
+html.dark .bg-slate-50\/80 {
+  background-color: rgba(22, 32, 51, 0.64) !important;
+}
+
+html.dark .bg-slate-100 {
+  background-color: rgba(30, 41, 59, 0.72) !important;
+}
+
+html.dark .bg-slate-200 {
+  background-color: rgba(51, 65, 85, 0.72) !important;
+}
+
+html.dark .hover\:bg-slate-50:hover,
+html.dark .hover\:bg-slate-100:hover {
+  background-color: rgba(30, 41, 59, 0.82) !important;
+}
+
+/* Dark Mode Smoked Glass + Specular Rim + Ambient Underglow (zero nested blur stalls) */
+html.dark main section.rounded-xl,
+html.dark main div.rounded-xl.border,
+html.dark main form.rounded-xl.border,
+html.dark main article.rounded-xl.border,
+html.dark main div.rounded-2xl.border,
+html.dark .glass-tile {
+  outline: none;
+  box-shadow:
+    0 12px 30px -16px rgba(2, 6, 23, 0.8),
+    0 0 20px -10px rgba(59, 130, 246, 0.12),
+    inset 0 1px 0 rgba(255, 255, 255, 0.09);
+}
+
+html.dark main > div > section.rounded-xl,
+html.dark .glass-tile {
+  -webkit-backdrop-filter: blur(10px) saturate(135%);
+  backdrop-filter: blur(10px) saturate(135%);
+}
+
+html.dark main section.rounded-xl:hover,
+html.dark main div.rounded-xl.border:hover,
+html.dark main form.rounded-xl.border:hover,
+html.dark main article.rounded-xl.border:hover,
+html.dark main div.rounded-2xl.border:hover,
+html.dark .glass-tile:hover {
+  box-shadow:
+    0 18px 42px -14px rgba(2, 6, 23, 0.9),
+    0 0 32px -8px rgba(96, 165, 250, 0.22),
+    inset 0 1px 0 rgba(255, 255, 255, 0.15);
+}
+
+html.dark main [class*="border-teal-200"]:is(section, div, form, article).rounded-xl,
+html.dark main [class*="border-emerald-200"]:is(section, div, form, article).rounded-xl {
+  box-shadow:
+    0 14px 36px -16px rgba(2, 6, 23, 0.82),
+    0 0 28px -10px rgba(20, 184, 166, 0.24),
+    inset 0 1px 0 rgba(94, 234, 212, 0.14);
+}
+
+html.dark main [class*="border-teal-200"]:is(section, div, form, article).rounded-xl:hover,
+html.dark main [class*="border-emerald-200"]:is(section, div, form, article).rounded-xl:hover {
+  box-shadow:
+    0 18px 42px -14px rgba(2, 6, 23, 0.9),
+    0 0 36px -8px rgba(45, 212, 191, 0.3),
+    inset 0 1px 0 rgba(94, 234, 212, 0.22);
+}
+
+html.dark main [class*="border-blue-200"]:is(section, div, form, article).rounded-xl,
+html.dark main [class*="border-indigo-200"]:is(section, div, form, article).rounded-xl {
+  box-shadow:
+    0 14px 36px -16px rgba(2, 6, 23, 0.82),
+    0 0 28px -10px rgba(99, 102, 241, 0.26),
+    inset 0 1px 0 rgba(147, 197, 253, 0.14);
+}
+
+html.dark main [class*="border-blue-200"]:is(section, div, form, article).rounded-xl:hover,
+html.dark main [class*="border-indigo-200"]:is(section, div, form, article).rounded-xl:hover {
+  box-shadow:
+    0 18px 42px -14px rgba(2, 6, 23, 0.9),
+    0 0 36px -8px rgba(96, 165, 250, 0.34),
+    inset 0 1px 0 rgba(147, 197, 253, 0.22);
+}
+
+html.dark main [class*="border-amber-200"]:is(section, div, form, article).rounded-xl {
+  box-shadow:
+    0 14px 36px -16px rgba(2, 6, 23, 0.82),
+    0 0 28px -10px rgba(245, 158, 11, 0.22),
+    inset 0 1px 0 rgba(253, 224, 71, 0.12);
+}
+
+html.dark main [class*="border-violet-200"]:is(section, div, form, article).rounded-xl {
+  box-shadow:
+    0 14px 36px -16px rgba(2, 6, 23, 0.82),
+    0 0 28px -10px rgba(139, 92, 246, 0.26),
+    inset 0 1px 0 rgba(196, 181, 253, 0.14);
+}
+
+html.dark main [class*="border-rose-200"]:is(section, div, form, article).rounded-xl {
+  box-shadow:
+    0 14px 36px -16px rgba(2, 6, 23, 0.82),
+    0 0 28px -10px rgba(244, 63, 94, 0.24),
+    inset 0 1px 0 rgba(253, 164, 175, 0.14);
+}
+
+html.dark main section.grid > div:hover {
+  background-color: rgba(255, 255, 255, 0.035);
+}
+
+/* Soft tinted surfaces & card gradients in dark mode */
+html.dark .bg-blue-50,
+html.dark .bg-blue-50\/80,
+html.dark .bg-indigo-50,
+html.dark .bg-indigo-50\/70 {
+  background-color: rgba(30, 58, 138, 0.34) !important;
+}
+
+html.dark .bg-emerald-50,
+html.dark .bg-emerald-50\/75,
+html.dark .bg-emerald-50\/80,
+html.dark .bg-teal-50 {
+  background-color: rgba(6, 78, 59, 0.34) !important;
+}
+
+html.dark .bg-amber-50,
+html.dark .bg-amber-50\/80,
+html.dark .bg-orange-50 {
+  background-color: rgba(120, 53, 15, 0.32) !important;
+}
+
+html.dark .bg-violet-50,
+html.dark .bg-purple-50 {
+  background-color: rgba(76, 29, 149, 0.34) !important;
+}
+
+html.dark .bg-rose-50,
+html.dark .bg-rose-50\/70 {
+  background-color: rgba(136, 19, 55, 0.34) !important;
+}
+
+html.dark .bg-sky-50 {
+  background-color: rgba(12, 74, 110, 0.34) !important;
+}
+
+html.dark .hover\:bg-blue-100:hover,
+html.dark .hover\:bg-indigo-100:hover {
+  background-color: rgba(30, 64, 175, 0.48) !important;
+}
+
+html.dark .hover\:bg-emerald-100:hover {
+  background-color: rgba(6, 95, 70, 0.48) !important;
+}
+
+html.dark .hover\:bg-amber-100:hover {
+  background-color: rgba(146, 64, 14, 0.48) !important;
+}
+
+html.dark .hover\:bg-violet-100:hover {
+  background-color: rgba(91, 33, 182, 0.48) !important;
+}
+
+html.dark .hover\:bg-rose-100:hover {
+  background-color: rgba(159, 18, 57, 0.48) !important;
+}
+
+/* Light-mode pastel card gradients adapted cleanly to smoked dark glass */
+html.dark [class*="from-amber-50"] {
+  background-image: linear-gradient(135deg, rgba(120, 53, 15, 0.34), rgba(30, 27, 20, 0.56), rgba(15, 23, 42, 0.66)) !important;
+}
+
+html.dark [class*="from-blue-50"] {
+  background-image: linear-gradient(135deg, rgba(30, 58, 138, 0.36), rgba(15, 23, 42, 0.68)) !important;
+}
+
+html.dark [class*="from-emerald-50"],
+html.dark [class*="from-teal-50"] {
+  background-image: linear-gradient(135deg, rgba(6, 78, 59, 0.36), rgba(15, 23, 42, 0.68)) !important;
+}
+
+html.dark [class*="from-violet-50"],
+html.dark [class*="from-indigo-50"] {
+  background-image: linear-gradient(135deg, rgba(76, 29, 149, 0.36), rgba(15, 23, 42, 0.68)) !important;
+}
+
+html.dark [class*="from-rose-50"] {
+  background-image: linear-gradient(135deg, rgba(136, 19, 55, 0.36), rgba(120, 53, 15, 0.24), rgba(15, 23, 42, 0.68)) !important;
+}
+
+/* Crisp dark glass borders & dividers */
+html.dark .border-slate-200,
+html.dark .border-slate-200\/80,
+html.dark .border-slate-300 {
+  border-color: rgba(148, 163, 184, 0.16) !important;
+}
+
+html.dark .divide-slate-200 > :not(:last-child),
+html.dark .divide-slate-100 > :not(:last-child) {
+  border-color: rgba(148, 163, 184, 0.14) !important;
+}
+
+html.dark .border-blue-200,
+html.dark .border-blue-200\/80,
+html.dark .border-indigo-200,
+html.dark .border-indigo-200\/80 {
+  border-color: rgba(96, 165, 250, 0.28) !important;
+}
+
+html.dark .border-emerald-200,
+html.dark .border-emerald-200\/90,
+html.dark .border-teal-200,
+html.dark .border-teal-200\/80 {
+  border-color: rgba(45, 212, 191, 0.28) !important;
+}
+
+html.dark .border-amber-200,
+html.dark .border-amber-200\/80 {
+  border-color: rgba(251, 191, 36, 0.28) !important;
+}
+
+html.dark .border-violet-200 {
+  border-color: rgba(167, 139, 250, 0.3) !important;
+}
+
+html.dark .border-rose-200,
+html.dark .border-rose-200\/80 {
+  border-color: rgba(251, 113, 133, 0.3) !important;
+}
+
+/* Readable typography hierarchy in dark mode */
+html.dark .text-slate-900 {
+  color: #f8fafc !important;
+}
+
+html.dark .text-slate-800 {
+  color: #e2e8f0 !important;
+}
+
+html.dark .text-slate-700 {
+  color: #cbd5e1 !important;
+}
+
+html.dark .text-slate-600 {
+  color: #94a3b8 !important;
+}
+
+html.dark .text-slate-500 {
+  color: #94a3b8 !important;
+}
+
+html.dark .text-blue-700,
+html.dark .text-blue-800,
+html.dark .text-blue-900 {
+  color: #60a5fa !important;
+}
+
+html.dark .text-indigo-600,
+html.dark .text-indigo-700,
+html.dark .text-indigo-800,
+html.dark .text-indigo-900,
+html.dark .text-indigo-950 {
+  color: #a5b4fc !important;
+}
+
+html.dark .text-violet-700,
+html.dark .text-violet-800,
+html.dark .text-violet-900 {
+  color: #a78bfa !important;
+}
+
+html.dark .text-emerald-700,
+html.dark .text-emerald-800,
+html.dark .text-emerald-900,
+html.dark .text-emerald-950,
+html.dark .text-teal-700,
+html.dark .text-teal-800,
+html.dark .text-teal-900,
+html.dark .text-teal-950 {
+  color: #34d399 !important;
+}
+
+html.dark .text-amber-700,
+html.dark .text-amber-800,
+html.dark .text-amber-900,
+html.dark .text-amber-900\/75,
+html.dark .text-amber-800\/80 {
+  color: #fbbf24 !important;
+}
+
+html.dark .text-rose-700,
+html.dark .text-rose-800,
+html.dark .text-rose-900,
+html.dark .text-rose-950 {
+  color: #fb7185 !important;
+}
+
+/* Preserve brand gradient text legibility in dark mode */
+html.dark .bg-clip-text.text-transparent {
+  background-image: linear-gradient(to right, #60a5fa, #818cf8, #c084fc) !important;
+}
+
+/* Form controls in dark mode */
+html.dark input:not([type="checkbox"]):not([type="radio"]),
+html.dark select,
+html.dark textarea {
+  background-color: #0f172a;
+  color: #f1f5f9;
+  border-color: #334155;
+}
+
+html.dark input::placeholder,
+html.dark textarea::placeholder {
+  color: #64748b;
+}
+
+/* SVG progress ring tracks & Recharts dark mode contrast */
+html.dark circle[stroke="#E2E8F0"],
+html.dark circle[stroke="#e2e8f0"] {
+  stroke: #273549 !important;
+}
+
+html.dark .recharts-cartesian-grid line {
+  stroke: #273549 !important;
+}
+
+html.dark .recharts-text {
+  fill: #94a3b8 !important;
+}
+
+html.dark .recharts-default-tooltip {
+  background-color: #0f172a !important;
+  border-color: #334155 !important;
+  color: #f1f5f9 !important;
+}
+
+/* Crisp Markdown & KaTeX Math prose styling for AI Tutor responses */
+.tutor-prose {
+  font-size: 0.9375rem;
+  line-height: 1.72;
+  color: #1e293b;
+}
+
+html.dark .tutor-prose {
+  color: #e2e8f0;
+}
+
+.tutor-prose p {
+  margin-top: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+
+.tutor-prose p:first-child {
+  margin-top: 0;
+}
+
+.tutor-prose p:last-child {
+  margin-bottom: 0;
+}
+
+.tutor-prose strong {
+  font-weight: 600;
+  color: #0f172a;
+}
+
+html.dark .tutor-prose strong {
+  color: #f8fafc;
+}
+
+.tutor-prose h1,
+.tutor-prose h2,
+.tutor-prose h3,
+.tutor-prose h4 {
+  font-weight: 600;
+  color: #0f172a;
+  margin-top: 1.1rem;
+  margin-bottom: 0.5rem;
+  line-height: 1.35;
+}
+
+html.dark .tutor-prose h1,
+html.dark .tutor-prose h2,
+html.dark .tutor-prose h3,
+html.dark .tutor-prose h4 {
+  color: #f8fafc;
+}
+
+.tutor-prose h3 {
+  font-size: 1rem;
+}
+
+.tutor-prose ul,
+.tutor-prose ol {
+  margin-top: 0.5rem;
+  margin-bottom: 0.75rem;
+  padding-left: 1.35rem;
+}
+
+.tutor-prose ul {
+  list-style-type: disc;
+}
+
+.tutor-prose ol {
+  list-style-type: decimal;
+}
+
+.tutor-prose li {
+  margin-bottom: 0.35rem;
+}
+
+.tutor-prose code {
+  font-family: var(--font-mono);
+  font-size: 0.85em;
+  background-color: #f1f5f9;
+  color: #0f172a;
+  padding: 0.125rem 0.35rem;
+  border-radius: 0.25rem;
+}
+
+html.dark .tutor-prose code {
+  background-color: #1e293b;
+  color: #e2e8f0;
+}
+
+.tutor-prose pre {
+  background-color: #0f172a;
+  color: #f8fafc;
+  padding: 0.875rem 1rem;
+  border-radius: 0.5rem;
+  overflow-x: auto;
+  margin: 0.75rem 0;
+}
+
+.tutor-prose pre code {
+  background-color: transparent;
+  color: inherit;
+  padding: 0;
+}
+
+.tutor-prose .katex-display {
+  margin: 0.875rem 0;
+  padding: 0.75rem 1rem;
+  background-color: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 0.5rem;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+
+html.dark .tutor-prose .katex-display {
+  background-color: #0f172a;
+  border-color: #334155;
+  color: #f1f5f9;
+}
+
+.tutor-prose blockquote {
+  margin: 0.75rem 0;
+  padding: 0.65rem 0.9rem;
+  background-color: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 0.5rem;
+  color: #334155;
+}
+
+html.dark .tutor-prose blockquote {
+  background-color: #162033;
+  border-color: #334155;
+  color: #cbd5e1;
+}
+
+/* Interactive 3D Flashcard flip surface (compositor-only transform) */
+.flashcard-scene {
+  perspective: 1200px;
+}
+
+.flashcard-inner {
+  position: relative;
+  width: 100%;
+  transition: transform 420ms cubic-bezier(0.16, 1, 0.3, 1);
+  transform-style: preserve-3d;
+}
+
+.flashcard-inner.is-flipped {
+  transform: rotateY(180deg);
+}
+
+.flashcard-face {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+
+.flashcard-back {
+  transform: rotateY(180deg);
+}
+
+/* Frosted glass elevation on modal & drawer dialog panels */
+[role="dialog"] > div.rounded-xl,
+[role="dialog"] > div.rounded-2xl,
+[role="dialog"].rounded-xl,
+[role="dialog"].rounded-2xl {
+  -webkit-backdrop-filter: blur(12px) saturate(140%);
+  backdrop-filter: blur(12px) saturate(140%);
+  box-shadow:
+    0 20px 52px -20px rgba(15, 23, 42, 0.34),
+    inset 0 1px 0 rgba(255, 255, 255, 0.72);
+}
+
+html.dark [role="dialog"] > div.rounded-xl,
+html.dark [role="dialog"] > div.rounded-2xl,
+html.dark [role="dialog"].rounded-xl,
+html.dark [role="dialog"].rounded-2xl {
+  box-shadow:
+    0 24px 56px -18px rgba(2, 6, 23, 0.86),
+    0 0 28px -12px rgba(96, 165, 250, 0.18),
+    inset 0 1px 0 rgba(255, 255, 255, 0.1);
+}
+
+/* ==========================================================================
+   Global Tactile Click Micro-Interactions & Ripple Pulse (Compositor-Only)
+   ========================================================================== */
+
+button:not(:disabled),
+a[href] {
+  transition-property: color, background-color, border-color, opacity, transform;
+  transition-duration: 130ms;
+  transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+button:not(:disabled):active {
+  transform: scale(0.97) translateZ(0);
+}
+
+@keyframes clickRippleExpand {
+  0% {
+    transform: translate3d(var(--rx, 0px), var(--ry, 0px), 0) translate(-50%, -50%) scale(0.2);
+    opacity: 0.55;
+  }
+  100% {
+    transform: translate3d(var(--rx, 0px), var(--ry, 0px), 0) translate(-50%, -50%) scale(1.65);
+    opacity: 0;
+  }
+}
+
+.click-ripple-ring {
+  position: fixed;
+  width: 44px;
+  height: 44px;
+  border-radius: 9999px;
+  pointer-events: none;
+  background: radial-gradient(
+    circle,
+    rgba(59, 130, 246, 0.28) 0%,
+    rgba(99, 102, 241, 0.16) 52%,
+    transparent 74%
+  );
+  border: 1.5px solid rgba(59, 130, 246, 0.35);
+  will-change: transform, opacity;
+  backface-visibility: hidden;
+  animation: clickRippleExpand 380ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+html.dark .click-ripple-ring {
+  background: radial-gradient(
+    circle,
+    rgba(96, 165, 250, 0.34) 0%,
+    rgba(129, 140, 248, 0.18) 52%,
+    transparent 74%
+  );
+  border-color: rgba(147, 197, 253, 0.42);
+}
+
+/* ==========================================================================
+   Active Streak Smooth Pulsing Flame Animation (100% Compositor-Only)
+   ========================================================================== */
+
+@keyframes flamePulseActive {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1, 1) rotate(0deg);
+  }
+  22% {
+    transform: translate3d(0, -0.5px, 0) scale(1.08, 1.15) rotate(-3deg);
+  }
+  48% {
+    transform: translate3d(0, 0, 0) scale(0.98, 1.02) rotate(2deg);
+  }
+  74% {
+    transform: translate3d(0, -1px, 0) scale(1.1, 1.18) rotate(2.5deg);
+  }
+}
+
+@keyframes flameHaloExpand {
+  0%,
+  100% {
+    transform: scale(0.85) translateZ(0);
+    opacity: 0.32;
+  }
+  50% {
+    transform: scale(1.38) translateZ(0);
+    opacity: 0.7;
+  }
+}
+
+.flame-pulse-active {
+  transform-origin: 50% 82%;
+  will-change: transform;
+  animation: flamePulseActive 2.2s ease-in-out infinite;
+}
+
+.flame-halo-active {
+  will-change: transform, opacity;
+  animation: flameHaloExpand 2.2s ease-in-out infinite;
+}
+
+/* ==========================================================================
+   Continuous Goal Button, Daily Motivation & Daily Progress Animations
+   ========================================================================== */
+
+@keyframes goalOrbitSpin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes goalPulseRing {
+  0% {
+    transform: scale(0.9);
+    opacity: 0.55;
+  }
+  70% {
+    transform: scale(1.38);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1.38);
+    opacity: 0;
+  }
+}
+
+@keyframes goalBullseyeBeat {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.22);
+  }
+}
+
+@keyframes cardAmbientShimmer {
+  0% {
+    transform: translateX(-140%) skewX(-18deg);
+    opacity: 0;
+  }
+  14% {
+    opacity: 0.9;
+  }
+  42% {
+    transform: translateX(260%) skewX(-18deg);
+    opacity: 0;
+  }
+  100% {
+    transform: translateX(260%) skewX(-18deg);
+    opacity: 0;
+  }
+}
+
+@keyframes motivationFloat {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+  }
+  50% {
+    transform: translate3d(0, -2.5px, 0) rotate(-3deg);
+  }
+}
+
+@keyframes ambientCornerBreathe {
+  0%,
+  100% {
+    transform: scale(0.92) translateZ(0);
+    opacity: 0.45;
+  }
+  50% {
+    transform: scale(1.22) translateZ(0);
+    opacity: 0.8;
+  }
+}
+
+@keyframes barFlowSheen {
+  0% {
+    transform: translate3d(-120%, 0, 0);
+  }
+  100% {
+    transform: translate3d(260%, 0, 0);
+  }
+}
+
+.goal-orbit-spin {
+  transform-origin: 50% 50%;
+  will-change: transform;
+  animation: goalOrbitSpin 5.5s linear infinite;
+}
+
+.goal-pulse-ring {
+  will-change: transform, opacity;
+  animation: goalPulseRing 2.4s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+
+.goal-bullseye-beat {
+  transform-origin: 50% 50%;
+  will-change: transform;
+  animation: goalBullseyeBeat 2.1s ease-in-out infinite;
+}
+
+.card-shimmer-sweep {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 42%;
+  pointer-events: none;
+  will-change: transform, opacity;
+  animation: cardAmbientShimmer 5.6s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+.motivation-icon-float {
+  will-change: transform;
+  box-shadow: 0 6px 16px -4px rgba(245, 158, 11, 0.46);
+  animation: motivationFloat 3.4s ease-in-out infinite;
+}
+
+.ambient-corner-breathe {
+  will-change: transform, opacity;
+  animation: ambientCornerBreathe 4.2s ease-in-out infinite;
+}
+
+.progress-orbit-spin {
+  transform-origin: 50% 50%;
+  will-change: transform;
+  animation: goalOrbitSpin 10s linear infinite;
+}
+
+.progress-halo-breathe {
+  will-change: transform, opacity;
+  animation: ambientCornerBreathe 3.1s ease-in-out infinite;
+}
+
+.bar-flow-sheen {
+  will-change: transform;
+  animation: barFlowSheen 2.8s ease-in-out infinite;
+}
+
+/* ==========================================================================
+   Mobile & Touch Device 120Hz Adaptive GPU Tier
+   Eliminates nested backdrop-filter rasterization and hover shadows while
+   keeping every animation silky smooth at 90Hz/120Hz/144Hz.
+   ========================================================================== */
+@media (max-width: 767px), (hover: none) and (pointer: coarse) {
+  .ambient-pointer-glow {
+    display: none !important;
+  }
+
+  /* Single crisp translucent surface on scrollable cards — zero GPU blur stalls during fling scroll */
+  main section.rounded-xl,
+  main div.rounded-xl.border,
+  main form.rounded-xl.border,
+  main article.rounded-xl.border,
+  main div.rounded-2xl.border,
+  .glass-tile {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    box-shadow:
+      0 6px 18px -12px rgba(15, 23, 42, 0.14),
+      inset 0 1px 0 rgba(255, 255, 255, 0.85) !important;
+  }
+
+  main section.rounded-xl.bg-white,
+  main div.rounded-xl.border.bg-white,
+  main form.rounded-xl.border.bg-white,
+  main article.rounded-xl.border.bg-white,
+  main div.rounded-2xl.border.bg-white {
+    background-color: rgba(255, 255, 255, 0.92) !important;
+  }
+
+  html.dark main section.rounded-xl,
+  html.dark main div.rounded-xl.border,
+  html.dark main form.rounded-xl.border,
+  html.dark main article.rounded-xl.border,
+  html.dark main div.rounded-2xl.border,
+  html.dark .glass-tile {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    box-shadow:
+      0 8px 20px -12px rgba(2, 6, 23, 0.72),
+      inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
+  }
+
+  html.dark .bg-white {
+    background-color: rgba(15, 23, 42, 0.88) !important;
+  }
+
+  /* Keep light, crisp frosted chrome ONLY on fixed top header & mobile dock */
+  .glass-chrome-header,
+  .glass-chrome-mobile-nav {
+    -webkit-backdrop-filter: blur(8px) saturate(125%) !important;
+    backdrop-filter: blur(8px) saturate(125%) !important;
+  }
+
+  /* Reduce orb layer size slightly on phones to save mobile GPU fill-rate */
+  .ambient-orb-3 {
+    display: none;
+  }
+
+  /* Disable hover-only shadow transitions that flicker on touch taps */
+  main section.rounded-xl:hover,
+  main div.rounded-xl.border:hover,
+  main form.rounded-xl.border:hover,
+  main article.rounded-xl.border:hover,
+  main div.rounded-2xl.border:hover,
+  .glass-tile:hover {
+    transform: none;
+  }
+
+  [role="dialog"] > div.rounded-xl,
+  [role="dialog"] > div.rounded-2xl,
+  [role="dialog"].rounded-xl,
+  [role="dialog"].rounded-2xl {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ambient-orb,
+  .flame-pulse-active,
+  .flame-halo-active,
+  .goal-orbit-spin,
+  .goal-pulse-ring,
+  .goal-bullseye-beat,
+  .card-shimmer-sweep,
+  .motivation-icon-float,
+  .ambient-corner-breathe,
+  .progress-orbit-spin,
+  .progress-halo-breathe,
+  .bar-flow-sheen {
+    animation: none !important;
+  }
+  .ambient-pointer-glow {
+    display: none !important;
+  }
+  .click-ripple-ring {
+    display: none !important;
+  }
+  button:not(:disabled):active {
+    transform: none !important;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+

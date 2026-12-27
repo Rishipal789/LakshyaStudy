@@ -1,0 +1,491 @@
+{
+  "entities": {
+    "UserAccount": {
+      "title": "UserAccount",
+      "description": "Private user profile, exam target, app preferences, badges, and saved focus music presets for a LakshyaStudy learner.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the account owner (immutable)."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Learner display name."
+        },
+        "targetExam": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 100,
+          "description": "Target competitive or board exam."
+        },
+        "language": {
+          "type": "string",
+          "enum": ["hi", "en"],
+          "description": "Preferred UI language."
+        },
+        "theme": {
+          "type": "string",
+          "enum": ["light", "dark"],
+          "description": "Preferred visual theme."
+        },
+        "remindersEnabled": {
+          "type": "boolean",
+          "description": "Whether scheduled study reminders are enabled."
+        },
+        "unlockedBadges": {
+          "type": "object",
+          "description": "Map of badge IDs to unlock ISO date strings (bounded to 30 keys)."
+        },
+        "savedYtMusicPresets": {
+          "type": "array",
+          "description": "Saved custom YouTube Music focus stations (bounded to 20 items)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the cloud account was created (immutable)."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the latest profile or preferences update."
+        }
+      },
+      "required": [
+        "uid",
+        "name",
+        "targetExam",
+        "language",
+        "theme",
+        "remindersEnabled",
+        "unlockedBadges",
+        "savedYtMusicPresets",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "DailyStudyRecord": {
+      "title": "DailyStudyRecord",
+      "description": "One calendar day of study targets for streak and routine tracking.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner Firebase Auth UID (immutable)."
+        },
+        "date": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "description": "Local calendar date in YYYY-MM-DD format."
+        },
+        "targets": {
+          "type": "array",
+          "description": "Ordered list of StudyTarget objects for this day (bounded to 100 items)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when this daily record was created (immutable)."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the latest change to this day's targets."
+        }
+      },
+      "required": ["ownerId", "date", "targets", "createdAt", "updatedAt"]
+    },
+    "RecurringTemplate": {
+      "title": "RecurringTemplate",
+      "description": "Daily repeating study routine template.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 240
+        },
+        "subject": {
+          "type": "string",
+          "enum": ["math", "english", "science", "hindi", "gk", "other"]
+        },
+        "timeSlot": {
+          "type": "string",
+          "enum": ["morning", "afternoon", "evening", "night"]
+        },
+        "scheduledTime": {
+          "type": "string",
+          "maxLength": 10
+        },
+        "durationMinutes": {
+          "type": "number"
+        },
+        "priority": {
+          "type": "string",
+          "enum": ["high", "medium", "low"]
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "active": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "id",
+        "title",
+        "subject",
+        "timeSlot",
+        "durationMinutes",
+        "active",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "StudyNote": {
+      "title": "StudyNote",
+      "description": "Personal, YouTube AI, or AI-saved study note with lightweight attachment metadata.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 240
+        },
+        "content": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 120000
+        },
+        "subject": {
+          "type": "string",
+          "enum": ["math", "english", "science", "hindi", "gk", "other"]
+        },
+        "source": {
+          "type": "string",
+          "enum": ["personal", "ai"]
+        },
+        "attachments": {
+          "type": "array",
+          "description": "Lightweight attachment metadata list (bounded to 20 items; binary blobs kept local or compressed)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "id",
+        "title",
+        "content",
+        "subject",
+        "source",
+        "attachments",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "FlashcardDeck": {
+      "title": "FlashcardDeck",
+      "description": "AI or user-generated revision flashcards linked to a study note.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "noteId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "noteTitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 240
+        },
+        "subject": {
+          "type": "string",
+          "enum": ["math", "english", "science", "hindi", "gk", "other"]
+        },
+        "cards": {
+          "type": "array",
+          "description": "Bounded list of Flashcard items (max 100)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "noteId",
+        "noteTitle",
+        "subject",
+        "cards",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "DoubtThread": {
+      "title": "DoubtThread",
+      "description": "AI Doubt Solver conversation history thread.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 240
+        },
+        "subject": {
+          "type": "string",
+          "enum": ["math", "english", "science", "hindi", "gk", "other"]
+        },
+        "messages": {
+          "type": "array",
+          "description": "Bounded list of DoubtMessage objects (max 60)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "id",
+        "title",
+        "subject",
+        "messages",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "FocusSessionLog": {
+      "title": "FocusSessionLog",
+      "description": "Completed Pomodoro focus session entry.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "date": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 240
+        },
+        "subject": {
+          "type": "string",
+          "enum": ["math", "english", "science", "hindi", "gk", "other"]
+        },
+        "durationMinutes": {
+          "type": "number"
+        },
+        "strictMode": {
+          "type": "boolean"
+        },
+        "completedAt": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "id",
+        "date",
+        "title",
+        "durationMinutes",
+        "strictMode",
+        "completedAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "BreakSessionLog": {
+      "title": "BreakSessionLog",
+      "description": "Completed study break log entry.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "date": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "durationMinutes": {
+          "type": "number"
+        },
+        "completedAt": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "id",
+        "date",
+        "label",
+        "durationMinutes",
+        "completedAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserAccount" },
+      "description": "Private user account root document storing study profile, target exam, preferences, badges, and focus music presets."
+    },
+    "/users/{userId}/dailyRecords/{dateKey}": {
+      "schema": { "$ref": "#/entities/DailyStudyRecord" },
+      "description": "Per-day study targets for daily routine tracking and streak calculation."
+    },
+    "/users/{userId}/templates/{templateId}": {
+      "schema": { "$ref": "#/entities/RecurringTemplate" },
+      "description": "Recurring daily study target templates."
+    },
+    "/users/{userId}/notes/{noteId}": {
+      "schema": { "$ref": "#/entities/StudyNote" },
+      "description": "User-created and AI/YouTube generated study notes."
+    },
+    "/users/{userId}/flashcardDecks/{deckId}": {
+      "schema": { "$ref": "#/entities/FlashcardDeck" },
+      "description": "Revision flashcard decks keyed by note ID."
+    },
+    "/users/{userId}/doubts/{threadId}": {
+      "schema": { "$ref": "#/entities/DoubtThread" },
+      "description": "AI Doubt Solver conversation threads."
+    },
+    "/users/{userId}/focusSessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/FocusSessionLog" },
+      "description": "Completed Pomodoro focus session history."
+    },
+    "/users/{userId}/breakSessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/BreakSessionLog" },
+      "description": "Logged study break history."
+    }
+  }
+}

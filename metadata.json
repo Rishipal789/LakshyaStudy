@@ -1,0 +1,11 @@
+{
+  "name": "LakshyaStudy — डेली स्टडी रूटीन और AI डाउट सॉल्वर",
+  "description": "अपना डेली स्टडी रूटीन ट्रैक करें, रोज़ के टारगेट सेव रखें, स्ट्रीक मेंटेन करें और मैथ या इंग्लिश के किसी भी सवाल की फोटो खींचकर तुरंत AI से स्टेप-बाय-स्टेप उत्तर पाएं।",
+  "requestFramePermissions": [
+    "camera",
+    "microphone"
+  ],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

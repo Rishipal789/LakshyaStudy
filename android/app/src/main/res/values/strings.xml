@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">LakshyaStudy</string>
+    <string name="title_activity_main">LakshyaStudy</string>
+    <string name="package_name">com.lakshyastudy.app</string>
+    <string name="custom_url_scheme">com.lakshyastudy.app</string>
+</resources>
