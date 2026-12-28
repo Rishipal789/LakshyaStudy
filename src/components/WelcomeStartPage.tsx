@@ -8,6 +8,7 @@ import {
   LogOut,
   Moon,
   MoonStar,
+  Smartphone,
   Sun,
   Sunrise,
   Sunset,
@@ -34,6 +35,7 @@ interface WelcomeStartPageProps {
   authBusy?: boolean;
   authError?: string | null;
   onGoogleSignIn?: () => void;
+  onPhoneSignIn?: () => void;
   onGoogleSignOut?: () => void;
   onToggleLanguage: () => void;
   onToggleTheme: () => void;
@@ -70,6 +72,7 @@ export function WelcomeStartPage({
   authBusy = false,
   authError = null,
   onGoogleSignIn,
+  onPhoneSignIn,
   onGoogleSignOut,
   onToggleLanguage,
   onToggleTheme,
@@ -233,31 +236,41 @@ export function WelcomeStartPage({
                 </p>
               </div>
 
-              {/* Google Account Multi-Device Cloud Sync & Recovery */}
-              {onGoogleSignIn && (
+              {/* Account Multi-Device Cloud Sync & Recovery (Google or Mobile OTP) */}
+              {(onGoogleSignIn || onPhoneSignIn) && (
                 <div className="space-y-3 border-b border-slate-200/80 pb-4">
                   {googleUser ? (
-                    <div className="flex items-center justify-between gap-3 rounded-xl border border-emerald-200/90 bg-emerald-50/60 px-3.5 py-2.5">
+                    <div className="flex items-center justify-between gap-3 rounded-xl border border-emerald-200/90 bg-emerald-50/60 px-3.5 py-2.5 dark:border-emerald-800/60 dark:bg-emerald-950/40">
                       <div className="flex min-w-0 items-center gap-2.5">
                         {googleUser.photoURL ? (
                           <img
                             src={googleUser.photoURL}
-                            alt={googleUser.displayName || 'Google account'}
+                            alt={googleUser.displayName || 'Account avatar'}
                             referrerPolicy="no-referrer"
                             className="h-8 w-8 shrink-0 rounded-full border border-emerald-200 object-cover"
                           />
                         ) : (
                           <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-emerald-700 text-xs font-bold text-white">
-                            {(googleUser.displayName || googleUser.email || 'G').charAt(0).toUpperCase()}
+                            {!googleUser.email && googleUser.phoneNumber && !googleUser.displayName ? (
+                              <Smartphone className="h-4 w-4" />
+                            ) : (
+                              (googleUser.displayName || googleUser.email || googleUser.phoneNumber || 'U')
+                                .charAt(0)
+                                .toUpperCase()
+                            )}
                           </div>
                         )}
                         <div className="min-w-0">
-                          <p className="flex items-center gap-1.5 text-xs font-semibold text-emerald-900">
-                            <Cloud className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
-                            <span className="truncate">{t.googleSignedInAsLabel}</span>
+                          <p className="flex items-center gap-1.5 text-xs font-semibold text-emerald-900 dark:text-emerald-200">
+                            <Cloud className="h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                            <span className="truncate">
+                              {!googleUser.email && googleUser.phoneNumber
+                                ? t.phoneSignedInAsLabel
+                                : t.googleSignedInAsLabel}
+                            </span>
                           </p>
-                          <p className="truncate text-[11px] text-emerald-800/85">
-                            {googleUser.email}
+                          <p className="truncate text-[11px] text-emerald-800/85 dark:text-emerald-300/90">
+                            {googleUser.email || googleUser.phoneNumber}
                           </p>
                         </div>
                       </div>
@@ -266,7 +279,7 @@ export function WelcomeStartPage({
                           type="button"
                           disabled={authBusy}
                           onClick={onGoogleSignOut}
-                          className="inline-flex min-h-[32px] shrink-0 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 whitespace-nowrap"
+                          className="inline-flex min-h-[32px] shrink-0 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 whitespace-nowrap dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
                         >
                           <LogOut className="h-3.5 w-3.5" />
                           {t.googleSignOutBtn}
@@ -275,20 +288,35 @@ export function WelcomeStartPage({
                     </div>
                   ) : (
                     <>
-                      <button
-                        type="button"
-                        disabled={!authReady || authBusy}
-                        onClick={onGoogleSignIn}
-                        className="inline-flex min-h-[44px] w-full items-center justify-center gap-2.5 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 shadow-2xs transition-colors hover:bg-slate-50 disabled:opacity-60 whitespace-nowrap"
-                      >
-                        {authBusy ? (
-                          <Loader2 className="h-4 w-4 animate-spin text-blue-600" />
-                        ) : (
-                          <GoogleLogoIcon className="h-4 w-4 shrink-0" />
+                      <div className="space-y-2.5">
+                        {onGoogleSignIn && (
+                          <button
+                            type="button"
+                            disabled={!authReady || authBusy}
+                            onClick={onGoogleSignIn}
+                            className="inline-flex min-h-[44px] w-full items-center justify-center gap-2.5 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 shadow-2xs transition-colors hover:bg-slate-50 disabled:opacity-60 whitespace-nowrap dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700"
+                          >
+                            {authBusy ? (
+                              <Loader2 className="h-4 w-4 animate-spin text-blue-600" />
+                            ) : (
+                              <GoogleLogoIcon className="h-4 w-4 shrink-0" />
+                            )}
+                            <span>{t.googleContinueBtn}</span>
+                          </button>
                         )}
-                        <span>{t.googleContinueBtn}</span>
-                      </button>
-                      <p className="text-xs leading-relaxed text-slate-500">
+                        {onPhoneSignIn && (
+                          <button
+                            type="button"
+                            disabled={!authReady || authBusy}
+                            onClick={onPhoneSignIn}
+                            className="inline-flex min-h-[44px] w-full items-center justify-center gap-2.5 rounded-xl border border-blue-200 bg-blue-50/80 px-4 py-2.5 text-sm font-semibold text-blue-800 shadow-2xs transition-colors hover:bg-blue-100/80 disabled:opacity-60 whitespace-nowrap dark:border-blue-800/70 dark:bg-blue-950/60 dark:text-blue-200 dark:hover:bg-blue-900/60"
+                          >
+                            <Smartphone className="h-4 w-4 shrink-0" />
+                            <span>{t.phoneContinueBtn}</span>
+                          </button>
+                        )}
+                      </div>
+                      <p className="text-xs leading-relaxed text-slate-500 dark:text-slate-400">
                         {t.googleWelcomeCardHint}
                       </p>
                       {!isEditing && (
@@ -304,7 +332,10 @@ export function WelcomeStartPage({
                   )}
 
                   {authError && (
-                    <p role="alert" className="text-xs font-medium text-rose-600">
+                    <p
+                      role="alert"
+                      className="select-text whitespace-pre-line break-words rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700"
+                    >
                       {authError}
                     </p>
                   )}

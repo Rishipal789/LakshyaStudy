@@ -310,11 +310,11 @@ main div.rounded-2xl.border,
     transform 160ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-main section.rounded-xl.bg-white,
-main div.rounded-xl.border.bg-white,
-main form.rounded-xl.border.bg-white,
-main article.rounded-xl.border.bg-white,
-main div.rounded-2xl.border.bg-white {
+html:not(.dark) main section.rounded-xl.bg-white,
+html:not(.dark) main div.rounded-xl.border.bg-white,
+html:not(.dark) main form.rounded-xl.border.bg-white,
+html:not(.dark) main article.rounded-xl.border.bg-white,
+html:not(.dark) main div.rounded-2xl.border.bg-white {
   background-color: rgba(255, 255, 255, 0.72);
   border-color: rgba(255, 255, 255, 0.78);
   outline: 1px solid rgba(203, 213, 225, 0.55);
@@ -402,8 +402,8 @@ main [class*="border-rose-200"]:is(section, div, form, article).rounded-xl {
 }
 
 /* Soft translucent tinted tile gradients in Light Mode so ambient aura softly breathes through */
-main [class*="from-blue-50"]:is(section, div, form, article).rounded-xl,
-main [class*="from-indigo-50"]:is(section, div, form, article).rounded-xl {
+html:not(.dark) main [class*="from-blue-50"]:is(section, div, form, article).rounded-xl,
+html:not(.dark) main [class*="from-indigo-50"]:is(section, div, form, article).rounded-xl {
   background-image: linear-gradient(
     135deg,
     rgba(239, 246, 255, 0.78) 0%,
@@ -412,8 +412,8 @@ main [class*="from-indigo-50"]:is(section, div, form, article).rounded-xl {
   );
 }
 
-main [class*="from-teal-50"]:is(section, div, form, article).rounded-xl,
-main [class*="from-emerald-50"]:is(section, div, form, article).rounded-xl {
+html:not(.dark) main [class*="from-teal-50"]:is(section, div, form, article).rounded-xl,
+html:not(.dark) main [class*="from-emerald-50"]:is(section, div, form, article).rounded-xl {
   background-image: linear-gradient(
     135deg,
     rgba(240, 253, 250, 0.8) 0%,
@@ -422,7 +422,7 @@ main [class*="from-emerald-50"]:is(section, div, form, article).rounded-xl {
   );
 }
 
-main [class*="from-amber-50"]:is(section, div, form, article).rounded-xl {
+html:not(.dark) main [class*="from-amber-50"]:is(section, div, form, article).rounded-xl {
   background-image: linear-gradient(
     135deg,
     rgba(255, 251, 235, 0.8) 0%,
@@ -431,7 +431,7 @@ main [class*="from-amber-50"]:is(section, div, form, article).rounded-xl {
   );
 }
 
-main [class*="from-violet-50"]:is(section, div, form, article).rounded-xl {
+html:not(.dark) main [class*="from-violet-50"]:is(section, div, form, article).rounded-xl {
   background-image: linear-gradient(
     135deg,
     rgba(245, 243, 255, 0.8) 0%,
@@ -1439,11 +1439,11 @@ html.dark .click-ripple-ring {
       inset 0 1px 0 rgba(255, 255, 255, 0.85) !important;
   }
 
-  main section.rounded-xl.bg-white,
-  main div.rounded-xl.border.bg-white,
-  main form.rounded-xl.border.bg-white,
-  main article.rounded-xl.border.bg-white,
-  main div.rounded-2xl.border.bg-white {
+  html:not(.dark) main section.rounded-xl.bg-white,
+  html:not(.dark) main div.rounded-xl.border.bg-white,
+  html:not(.dark) main form.rounded-xl.border.bg-white,
+  html:not(.dark) main article.rounded-xl.border.bg-white,
+  html:not(.dark) main div.rounded-2xl.border.bg-white {
     background-color: rgba(255, 255, 255, 0.92) !important;
   }
 
@@ -1460,13 +1460,18 @@ html.dark .click-ripple-ring {
       inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
   }
 
+  html.dark main section.rounded-xl.bg-white,
+  html.dark main div.rounded-xl.border.bg-white,
+  html.dark main form.rounded-xl.border.bg-white,
+  html.dark main article.rounded-xl.border.bg-white,
+  html.dark main div.rounded-2xl.border.bg-white,
   html.dark .bg-white,
   html.dark .bg-white\/70,
   html.dark .bg-white\/80,
   html.dark .bg-white\/85,
   html.dark .bg-white\/90,
   html.dark .bg-white\/95 {
-    background-color: rgba(15, 23, 42, 0.88) !important;
+    background-color: rgba(15, 23, 42, 0.9) !important;
   }
 
   /* Keep light, crisp frosted chrome ONLY on fixed top header & mobile dock */

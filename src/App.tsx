@@ -98,6 +98,7 @@ import { FocusTimerDrawer } from './components/FocusTimerDrawer';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { WATERMARK_TEXT } from './components/WatermarkOverlay';
 import { WelcomeStartPage } from './components/WelcomeStartPage';
+import { PhoneOtpModal } from './components/PhoneOtpModal';
 import { UserGreetingBanner } from './components/UserGreetingBanner';
 import { ClickRippleEffect } from './components/ClickRippleEffect';
 import {
@@ -284,6 +285,7 @@ export default function App() {
     restored: boolean;
     email: string;
   } | null>(null);
+  const [phoneModalOpen, setPhoneModalOpen] = useState(false);
   const [fatalFirestoreError, setFatalFirestoreError] = useState<Error | null>(null);
   const cloudTrackerRef = useRef<CloudSyncTracker>(createCloudSyncTracker());
   const userInitiatedSignInRef = useRef(false);
@@ -442,7 +444,7 @@ export default function App() {
   // 2. Cloud recovery bootstrap + real-time multi-device Firestore listeners
   const activeCloudUid = firebaseUser?.uid || null;
   const activeCloudName = firebaseUser?.displayName || null;
-  const activeCloudEmail = firebaseUser?.email || '';
+  const activeCloudEmail = firebaseUser?.email || firebaseUser?.phoneNumber || '';
 
   useEffect(() => {
     if (!authReady || !activeCloudUid) {
@@ -613,13 +615,33 @@ export default function App() {
       await signInWithGoogleAccount();
     } catch (err: unknown) {
       userInitiatedSignInRef.current = false;
-      const code = (err as { code?: string })?.code || '';
+      const coded = err as { code?: string; message?: string; statusCode?: number; sha1?: string };
+      const code = coded?.code || '';
+      const detail = coded?.message || '';
+      const sha1Suffix = coded?.sha1 ? `\nPackage: com.lakshyastudy.app\nSHA-1: ${coded.sha1}` : '';
+
       if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
         setAuthError(UI_TEXT[lang].googleAuthPopupClosed);
+      } else if (code === 'auth/network-request-failed') {
+        setAuthError(
+          lang === 'hi'
+            ? 'इंटरनेट कनेक्शन की समस्या आई। कृपया नेटवर्क जाँचकर फिर से प्रयास करें।'
+            : 'Network error during Google sign-in. Please check your connection and try again.'
+        );
       } else if (code === 'native/sha1-missing') {
-        setAuthError(UI_TEXT[lang].googleAuthApkSha1Error);
+        const codeTag = typeof coded?.statusCode === 'number' ? ` (code ${coded.statusCode})` : '';
+        setAuthError(`${UI_TEXT[lang].googleAuthApkSha1Error}${codeTag}${sha1Suffix}`);
+      } else if (code === 'native/no-token') {
+        setAuthError(
+          `${detail || 'Google did not return an ID token.'}${sha1Suffix}`
+        );
+      } else if (code === 'native/play-services-unavailable' || code === 'native/in-progress') {
+        setAuthError(detail || UI_TEXT[lang].googleAuthApkGenericError);
       } else if (isNativeAndroidApp()) {
-        setAuthError(UI_TEXT[lang].googleAuthApkGenericError);
+        const codeTag = code ? ` [${code}]` : '';
+        setAuthError(
+          `${detail || UI_TEXT[lang].googleAuthApkGenericError}${codeTag}${sha1Suffix}`
+        );
       } else {
         setAuthError(UI_TEXT[lang].googleAuthGenericError);
       }
@@ -641,6 +663,16 @@ export default function App() {
       setAuthBusy(false);
     }
   }, [lang]);
+
+  const handleOpenPhoneSignIn = useCallback(() => {
+    setAuthError(null);
+    setPhoneModalOpen(true);
+  }, []);
+
+  const handlePhoneVerified = useCallback(() => {
+    setAuthError(null);
+    userInitiatedSignInRef.current = true;
+  }, []);
 
   useEffect(() => {
     const isDark = theme === 'dark';
@@ -1532,11 +1564,19 @@ export default function App() {
           authBusy={authBusy}
           authError={authError}
           onGoogleSignIn={handleGoogleSignIn}
+          onPhoneSignIn={handleOpenPhoneSignIn}
           onGoogleSignOut={handleGoogleSignOut}
           onToggleLanguage={() => setLang((prev) => (prev === 'hi' ? 'en' : 'hi'))}
           onToggleTheme={handleToggleTheme}
           onSubmitProfile={handleSaveUserProfile}
           onCancelEdit={userProfile ? () => setEditingProfile(false) : undefined}
+        />
+
+        <PhoneOtpModal
+          isOpen={phoneModalOpen}
+          lang={lang}
+          onClose={() => setPhoneModalOpen(false)}
+          onVerified={handlePhoneVerified}
         />
       </div>
     );
@@ -2036,7 +2076,7 @@ export default function App() {
               >
                 <div className="flex items-center gap-2.5 min-w-0">
                   <AlertCircle className="h-4 w-4 shrink-0 text-rose-600" />
-                  <span>{authError}</span>
+                  <span className="select-text whitespace-pre-line break-words">{authError}</span>
                 </div>
                 <button
                   type="button"
@@ -2236,6 +2276,7 @@ export default function App() {
                   focusSessions={focusSessions}
                   stats={stats}
                   onGoogleSignIn={handleGoogleSignIn}
+                  onPhoneSignIn={handleOpenPhoneSignIn}
                   onLogGroupFocusSession={({ title, subject, durationMinutes }) =>
                     handlePomodoroComplete({
                       title,
@@ -2345,6 +2386,7 @@ export default function App() {
                   onChangeTheme={handleRequestTheme}
                   onSaveProfile={handleSaveUserProfile}
                   onGoogleSignIn={handleGoogleSignIn}
+                  onPhoneSignIn={handleOpenPhoneSignIn}
                   onGoogleSignOut={handleGoogleSignOut}
                   onEnableNotifications={handleEnableBrowserNotifications}
                   onToggleReminders={() => setRemindersEnabled((prev) => !prev)}
@@ -2404,6 +2446,13 @@ export default function App() {
         onMarkComplete={handleMarkCompleteById}
         onPomodoroComplete={handlePomodoroComplete}
         onStartQuickBreak={handleStartQuickBreak}
+      />
+
+      <PhoneOtpModal
+        isOpen={phoneModalOpen}
+        lang={lang}
+        onClose={() => setPhoneModalOpen(false)}
+        onVerified={handlePhoneVerified}
       />
     </div>
     </MotionConfig>

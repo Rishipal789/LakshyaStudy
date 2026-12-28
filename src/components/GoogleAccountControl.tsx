@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Cloud, Loader2, LogOut, RefreshCw } from 'lucide-react';
+import { Cloud, Loader2, LogOut, RefreshCw, Smartphone } from 'lucide-react';
 import type { User } from 'firebase/auth';
 import type { Language } from '../types';
 import { UI_TEXT } from '../i18n';
@@ -35,6 +35,7 @@ interface GoogleAccountControlProps {
   authBusy: boolean;
   syncing: boolean;
   onSignIn: () => void;
+  onPhoneSignIn?: () => void;
   onSignOut: () => void;
 }
 
@@ -46,6 +47,7 @@ export function GoogleAccountControl({
   authBusy,
   syncing,
   onSignIn,
+  onPhoneSignIn,
   onSignOut,
 }: GoogleAccountControlProps) {
   const t = UI_TEXT[lang];
@@ -68,7 +70,9 @@ export function GoogleAccountControl({
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, [menuOpen]);
 
-  const initialLetter = (user?.displayName || user?.email || 'G').trim().charAt(0).toUpperCase();
+  const contactLabel = (user?.email || user?.phoneNumber || '').trim();
+  const isPhoneOnly = Boolean(user && !user.email && user.phoneNumber);
+  const initialLetter = (user?.displayName || contactLabel || 'U').trim().charAt(0).toUpperCase();
 
   if (variant === 'sidebar') {
     if (!user) {
@@ -87,6 +91,17 @@ export function GoogleAccountControl({
             )}
             <span>{t.googleSignInBtn}</span>
           </button>
+          {onPhoneSignIn && (
+            <button
+              type="button"
+              disabled={!authReady || authBusy}
+              onClick={onPhoneSignIn}
+              className="flex min-h-[36px] w-full items-center justify-center gap-2 rounded-lg border border-blue-200/90 bg-blue-50/70 px-3 py-1.5 text-xs font-semibold text-blue-800 transition-colors hover:bg-blue-100/70 disabled:opacity-60 whitespace-nowrap dark:border-blue-800/60 dark:bg-blue-950/50 dark:text-blue-200 dark:hover:bg-blue-900/50"
+            >
+              <Smartphone className="h-3.5 w-3.5 shrink-0" />
+              <span>{t.phoneSignInBtn}</span>
+            </button>
+          )}
           <p className="px-0.5 text-[11px] leading-snug text-slate-500">
             {t.googleSyncOfflineHint}
           </p>
@@ -107,14 +122,14 @@ export function GoogleAccountControl({
             />
           ) : (
             <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-blue-700 text-xs font-bold text-white">
-              {initialLetter}
+              {isPhoneOnly && !user.displayName ? <Smartphone className="h-4 w-4" /> : initialLetter}
             </div>
           )}
           <div className="min-w-0 flex-1">
             <p className="truncate text-xs font-semibold text-slate-900">
-              {user.displayName || user.email}
+              {user.displayName || contactLabel}
             </p>
-            <p className="truncate text-[11px] text-slate-500">{user.email}</p>
+            <p className="truncate text-[11px] text-slate-500">{contactLabel}</p>
           </div>
           <button
             type="button"
@@ -182,7 +197,7 @@ export function GoogleAccountControl({
           />
         ) : (
           <span className="flex h-6 w-6 items-center justify-center rounded-full bg-blue-700 text-[11px] font-bold text-white">
-            {initialLetter}
+            {isPhoneOnly && !user.displayName ? <Smartphone className="h-3.5 w-3.5" /> : initialLetter}
           </span>
         )}
         <Cloud
@@ -209,14 +224,14 @@ export function GoogleAccountControl({
               />
             ) : (
               <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-blue-700 text-sm font-bold text-white">
-                {initialLetter}
+                {isPhoneOnly && !user.displayName ? <Smartphone className="h-5 w-5" /> : initialLetter}
               </div>
             )}
             <div className="min-w-0">
               <p className="truncate text-sm font-semibold text-slate-900">
-                {user.displayName || t.googleSignedInAsLabel}
+                {user.displayName || (isPhoneOnly ? t.phoneSignedInAsLabel : t.googleSignedInAsLabel)}
               </p>
-              <p className="truncate text-xs text-slate-500">{user.email}</p>
+              <p className="truncate text-xs text-slate-500">{contactLabel}</p>
             </div>
           </div>
 

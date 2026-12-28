@@ -26,6 +26,7 @@ import {
   RefreshCw,
   Send,
   Settings,
+  Smartphone,
   Square,
   Trash2,
   Trophy,
@@ -91,6 +92,7 @@ interface GroupStudyViewProps {
   focusSessions: FocusSessionLog[];
   stats: StreakStats;
   onGoogleSignIn: () => void;
+  onPhoneSignIn?: () => void;
   onLogGroupFocusSession: (session: {
     title: string;
     subject: SubjectId;
@@ -124,6 +126,7 @@ export function GroupStudyView({
   focusSessions,
   stats,
   onGoogleSignIn,
+  onPhoneSignIn,
   onLogGroupFocusSession,
 }: GroupStudyViewProps) {
   const isHi = lang === 'hi';
@@ -869,27 +872,42 @@ export function GroupStudyView({
             </div>
           </div>
 
-          <button
-            type="button"
-            disabled={authBusy}
-            onClick={onGoogleSignIn}
-            className="mt-8 inline-flex min-h-[46px] items-center justify-center gap-2.5 rounded-xl bg-blue-700 px-6 py-3 text-sm font-semibold text-white shadow-sm hover:bg-blue-800 disabled:opacity-60 whitespace-nowrap"
-          >
-            <LogIn className="h-4 w-4" />
-            <span>
-              {authBusy
-                ? isHi
-                  ? 'लॉगिन हो रहा है...'
-                  : 'Signing in...'
-                : isHi
-                  ? 'Google से लॉगिन कर शुरू करें'
-                  : 'Sign in with Google to Join'}
-            </span>
-          </button>
+          <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
+            <button
+              type="button"
+              disabled={authBusy}
+              onClick={onGoogleSignIn}
+              className="inline-flex min-h-[46px] w-full items-center justify-center gap-2.5 rounded-xl bg-blue-700 px-6 py-3 text-sm font-semibold text-white shadow-sm hover:bg-blue-800 disabled:opacity-60 whitespace-nowrap sm:w-auto dark:bg-blue-600 dark:text-white dark:hover:bg-blue-500"
+            >
+              <LogIn className="h-4 w-4" />
+              <span>
+                {authBusy
+                  ? isHi
+                    ? 'लॉगिन हो रहा है...'
+                    : 'Signing in...'
+                  : isHi
+                    ? 'Google से लॉगिन कर शुरू करें'
+                    : 'Sign in with Google to Join'}
+              </span>
+            </button>
+            {onPhoneSignIn && (
+              <button
+                type="button"
+                disabled={authBusy}
+                onClick={onPhoneSignIn}
+                className="inline-flex min-h-[46px] w-full items-center justify-center gap-2.5 rounded-xl border border-blue-200 bg-blue-50 px-6 py-3 text-sm font-semibold text-blue-800 shadow-xs hover:bg-blue-100 disabled:opacity-60 whitespace-nowrap sm:w-auto dark:border-blue-700/70 dark:bg-blue-950/60 dark:text-blue-200 dark:hover:bg-blue-900/60"
+              >
+                <Smartphone className="h-4 w-4" />
+                <span>
+                  {isHi ? 'मोबाइल OTP से लॉगिन करें' : 'Sign in with Mobile OTP'}
+                </span>
+              </button>
+            )}
+          </div>
           <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">
             {isHi
-              ? 'आपका ईमेल कभी किसी ग्रुप सदस्य को नहीं दिखता — केवल नाम, लक्ष्य परीक्षा और पढ़ाई का समय साझा होता है।'
-              : 'Your email is never shared in rooms — only your display name, exam focus, and study time.'}
+              ? 'आपका ईमेल या मोबाइल नंबर कभी किसी ग्रुप सदस्य को नहीं दिखता — केवल नाम, लक्ष्य परीक्षा और पढ़ाई का समय साझा होता है।'
+              : 'Your email or mobile number is never shared in rooms — only your display name, exam focus, and study time.'}
           </p>
         </div>
       </section>

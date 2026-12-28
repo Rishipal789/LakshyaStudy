@@ -14,6 +14,7 @@ import {
   Moon,
   RefreshCw,
   Settings2,
+  Smartphone,
   Sun,
   User as UserIcon,
   X,
@@ -62,6 +63,7 @@ interface SettingsViewProps {
   onChangeTheme: (next: 'light' | 'dark') => void;
   onSaveProfile: (profile: UserProfile) => void;
   onGoogleSignIn: () => void;
+  onPhoneSignIn?: () => void;
   onGoogleSignOut: () => void;
   onEnableNotifications: () => void;
   onToggleReminders: () => void;
@@ -85,6 +87,7 @@ export function SettingsView({
   onChangeTheme,
   onSaveProfile,
   onGoogleSignIn,
+  onPhoneSignIn,
   onGoogleSignOut,
   onEnableNotifications,
   onToggleReminders,
@@ -134,7 +137,9 @@ export function SettingsView({
     todayIncomplete[0] ||
     null;
 
-  const initialLetter = (firebaseUser?.displayName || firebaseUser?.email || 'G')
+  const contactLabel = (firebaseUser?.email || firebaseUser?.phoneNumber || '').trim();
+  const isPhoneOnly = Boolean(firebaseUser && !firebaseUser.email && firebaseUser.phoneNumber);
+  const initialLetter = (firebaseUser?.displayName || contactLabel || 'U')
     .trim()
     .charAt(0)
     .toUpperCase();
@@ -210,14 +215,19 @@ export function SettingsView({
                   />
                 ) : (
                   <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-blue-700 text-base font-bold text-white">
-                    {initialLetter}
+                    {isPhoneOnly && !firebaseUser.displayName ? (
+                      <Smartphone className="h-5 w-5" />
+                    ) : (
+                      initialLetter
+                    )}
                   </div>
                 )}
                 <div className="min-w-0">
                   <p className="truncate text-sm font-semibold text-slate-900">
-                    {firebaseUser.displayName || t.googleSignedInAsLabel}
+                    {firebaseUser.displayName ||
+                      (isPhoneOnly ? t.phoneSignedInAsLabel : t.googleSignedInAsLabel)}
                   </p>
-                  <p className="truncate text-xs text-slate-500">{firebaseUser.email}</p>
+                  <p className="truncate text-xs text-slate-500">{contactLabel}</p>
                   <p className="mt-1 text-xs leading-relaxed text-slate-600">
                     {t.googleMultiDeviceHint}
                   </p>
@@ -240,28 +250,43 @@ export function SettingsView({
               <div className="min-w-0">
                 <p className="text-sm font-semibold text-slate-900">
                   {lang === 'hi'
-                    ? 'Google अकाउंट से लॉगिन करें और सभी डिवाइस पर डेटा सुरक्षित रखें'
-                    : 'Sign in with Google to sync & back up across all your devices'}
+                    ? 'Google या मोबाइल नंबर (OTP) से लॉगिन करें और सभी डिवाइस पर डेटा सुरक्षित रखें'
+                    : 'Sign in with Google or Mobile OTP to sync & back up across all your devices'}
                 </p>
                 <p className="mt-1 text-xs leading-relaxed text-slate-600">
                   {t.googleWelcomeCardHint}
                 </p>
               </div>
-              <motion.button
-                type="button"
-                whileHover={{ scale: 1.03 }}
-                whileTap={{ scale: 0.96 }}
-                disabled={!authReady || authBusy}
-                onClick={onGoogleSignIn}
-                className="inline-flex min-h-[42px] shrink-0 items-center justify-center gap-2.5 rounded-lg border border-slate-300 bg-white px-5 py-2 text-sm font-semibold text-slate-900 shadow-2xs hover:bg-slate-50 disabled:opacity-60 whitespace-nowrap"
-              >
-                {authBusy ? (
-                  <Loader2 className="h-4 w-4 animate-spin text-blue-600" />
-                ) : (
-                  <GoogleLogoIcon className="h-4 w-4 shrink-0" />
+              <div className="flex shrink-0 flex-col gap-2 sm:flex-row">
+                <motion.button
+                  type="button"
+                  whileHover={{ scale: 1.03 }}
+                  whileTap={{ scale: 0.96 }}
+                  disabled={!authReady || authBusy}
+                  onClick={onGoogleSignIn}
+                  className="inline-flex min-h-[42px] shrink-0 items-center justify-center gap-2.5 rounded-lg border border-slate-300 bg-white px-5 py-2 text-sm font-semibold text-slate-900 shadow-2xs hover:bg-slate-50 disabled:opacity-60 whitespace-nowrap dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                >
+                  {authBusy ? (
+                    <Loader2 className="h-4 w-4 animate-spin text-blue-600" />
+                  ) : (
+                    <GoogleLogoIcon className="h-4 w-4 shrink-0" />
+                  )}
+                  <span>{t.googleSignInBtn}</span>
+                </motion.button>
+                {onPhoneSignIn && (
+                  <motion.button
+                    type="button"
+                    whileHover={{ scale: 1.03 }}
+                    whileTap={{ scale: 0.96 }}
+                    disabled={!authReady || authBusy}
+                    onClick={onPhoneSignIn}
+                    className="inline-flex min-h-[42px] shrink-0 items-center justify-center gap-2 rounded-lg bg-blue-700 px-5 py-2 text-sm font-semibold text-white shadow-2xs hover:bg-blue-800 disabled:opacity-60 whitespace-nowrap dark:bg-blue-600 dark:text-white dark:hover:bg-blue-500"
+                  >
+                    <Smartphone className="h-4 w-4 shrink-0" />
+                    <span>{t.phoneSignInBtn}</span>
+                  </motion.button>
                 )}
-                <span>{t.googleSignInBtn}</span>
-              </motion.button>
+              </div>
             </div>
           )}
         </div>

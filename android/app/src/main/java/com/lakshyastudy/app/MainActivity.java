@@ -2,10 +2,14 @@ package com.lakshyastudy.app;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.content.pm.PackageInfo;
+import android.content.pm.PackageManager;
+import android.content.pm.Signature;
 import android.content.res.Configuration;
 import android.graphics.Color;
 import android.os.Build;
 import android.os.Bundle;
+import android.util.Log;
 import android.view.Display;
 import android.view.View;
 import android.view.Window;
@@ -26,12 +30,17 @@ import com.google.android.gms.auth.api.signin.GoogleSignInAccount;
 import com.google.android.gms.auth.api.signin.GoogleSignInClient;
 import com.google.android.gms.auth.api.signin.GoogleSignInOptions;
 import com.google.android.gms.auth.api.signin.GoogleSignInStatusCodes;
+import com.google.android.gms.common.ConnectionResult;
+import com.google.android.gms.common.GoogleApiAvailability;
 import com.google.android.gms.common.api.ApiException;
+import com.google.android.gms.common.api.CommonStatusCodes;
 import com.google.android.gms.tasks.Task;
+import java.security.MessageDigest;
 import java.util.regex.Pattern;
 import org.json.JSONObject;
 
 public class MainActivity extends BridgeActivity {
+    private static final String TAG = "LakshyaNative";
     private static final int LIGHT_BAR_COLOR = Color.parseColor("#EEF3FB");
     private static final int DARK_BAR_COLOR = Color.parseColor("#060B16");
     private static final Pattern GOOGLE_CLIENT_ID_PATTERN =
@@ -49,9 +58,16 @@ public class MainActivity extends BridgeActivity {
             result -> {
                 if (result.getData() == null) {
                     if (result.getResultCode() == Activity.RESULT_CANCELED) {
-                        sendAuthResult(false, null, "cancelled", "Sign-in cancelled");
+                        sendAuthResult(false, null, "cancelled", "Sign-in cancelled", null, null);
                     } else {
-                        sendAuthResult(false, null, "error", "No sign-in result returned");
+                        sendAuthResult(
+                            false,
+                            null,
+                            "error",
+                            "Google account picker closed without data (result " + result.getResultCode() + ")",
+                            null,
+                            getInstalledApkSha1()
+                        );
                     }
                     return;
                 }
@@ -62,31 +78,78 @@ public class MainActivity extends BridgeActivity {
                     GoogleSignInAccount account = task.getResult(ApiException.class);
                     String idToken = account != null ? account.getIdToken() : null;
                     if (idToken != null && !idToken.isEmpty()) {
-                        sendAuthResult(true, idToken, null, null);
+                        sendAuthResult(true, idToken, null, null, null, null);
                     } else {
-                        sendAuthResult(false, null, "no_token", "Google did not return an ID token");
+                        sendAuthResult(
+                            false,
+                            null,
+                            "no_token",
+                            "Google did not return an ID token for this Web OAuth Client ID.",
+                            null,
+                            getInstalledApkSha1()
+                        );
                     }
                 } catch (ApiException e) {
                     int statusCode = e.getStatusCode();
+                    String sha1 = getInstalledApkSha1();
+                    Log.e(TAG, "Google Sign-In failed with code=" + statusCode + " msg=" + e.getMessage());
+
                     if (statusCode == GoogleSignInStatusCodes.SIGN_IN_CANCELLED) {
-                        sendAuthResult(false, null, "cancelled", "Sign-in cancelled");
-                    } else if (statusCode == GoogleSignInStatusCodes.DEVELOPER_ERROR) {
+                        sendAuthResult(false, null, "cancelled", "Sign-in cancelled", statusCode, null);
+                    } else if (statusCode == CommonStatusCodes.NETWORK_ERROR) {
+                        sendAuthResult(
+                            false,
+                            null,
+                            "network",
+                            "Google Play Services reported a network error (code 7).",
+                            statusCode,
+                            null
+                        );
+                    } else if (statusCode == GoogleSignInStatusCodes.SIGN_IN_CURRENTLY_IN_PROGRESS) {
+                        sendAuthResult(
+                            false,
+                            null,
+                            "in_progress",
+                            "Sign-in is already in progress. Please wait a moment.",
+                            statusCode,
+                            null
+                        );
+                    } else if (
+                        statusCode == CommonStatusCodes.DEVELOPER_ERROR ||
+                        statusCode == GoogleSignInStatusCodes.SIGN_IN_FAILED
+                    ) {
                         sendAuthResult(
                             false,
                             null,
                             "sha1_missing",
-                            "SHA-1 fingerprint for com.lakshyastudy.app is not registered in Firebase Console yet (status 10)."
+                            "Android app signing key (SHA-1) is not linked to this Firebase project (code " +
+                                statusCode +
+                                ").",
+                            statusCode,
+                            sha1
                         );
                     } else {
+                        String statusText = CommonStatusCodes.getStatusCodeString(statusCode);
                         sendAuthResult(
                             false,
                             null,
                             "error",
-                            "Google Sign-In failed (code " + statusCode + ")"
+                            "Google Sign-In failed (code " + statusCode + ": " + statusText + ").",
+                            statusCode,
+                            sha1
                         );
                     }
                 } catch (Exception e) {
-                    sendAuthResult(false, null, "error", "Unexpected Google Sign-In error");
+                    Log.e(TAG, "Unexpected Google Sign-In exception", e);
+                    sendAuthResult(
+                        false,
+                        null,
+                        "error",
+                        "Unexpected Google Sign-In error: " +
+                            (e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName()),
+                        null,
+                        getInstalledApkSha1()
+                    );
                 }
             }
         );
@@ -228,11 +291,46 @@ public class MainActivity extends BridgeActivity {
         }
     }
 
+    private String getInstalledApkSha1() {
+        try {
+            PackageManager pm = getPackageManager();
+            String pkg = getPackageName();
+            Signature[] signatures;
+
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                PackageInfo info = pm.getPackageInfo(pkg, PackageManager.GET_SIGNING_CERTIFICATES);
+                if (info.signingInfo == null) return null;
+                signatures = info.signingInfo.hasMultipleSigners()
+                    ? info.signingInfo.getApkContentsSigners()
+                    : info.signingInfo.getSigningCertificateHistory();
+            } else {
+                @SuppressWarnings("deprecation")
+                PackageInfo info = pm.getPackageInfo(pkg, PackageManager.GET_SIGNATURES);
+                signatures = info.signatures;
+            }
+
+            if (signatures == null || signatures.length == 0) return null;
+            MessageDigest md = MessageDigest.getInstance("SHA-1");
+            byte[] digest = md.digest(signatures[0].toByteArray());
+            StringBuilder sb = new StringBuilder();
+            for (int i = 0; i < digest.length; i++) {
+                if (i > 0) sb.append(':');
+                sb.append(String.format("%02X", digest[i]));
+            }
+            return sb.toString();
+        } catch (Exception e) {
+            Log.w(TAG, "Unable to read APK SHA-1 fingerprint", e);
+            return null;
+        }
+    }
+
     private void sendAuthResult(
         boolean ok,
         String idToken,
         String code,
-        String message
+        String message,
+        Integer statusCode,
+        String sha1
     ) {
         if (this.bridge == null || this.bridge.getWebView() == null) return;
         try {
@@ -241,6 +339,8 @@ public class MainActivity extends BridgeActivity {
             if (idToken != null) payload.put("idToken", idToken);
             if (code != null) payload.put("code", code);
             if (message != null) payload.put("message", message);
+            if (statusCode != null) payload.put("statusCode", statusCode.intValue());
+            if (sha1 != null) payload.put("sha1", sha1);
 
             final String script =
                 "window.__lakshyaNativeAuthCallback && window.__lakshyaNativeAuthCallback(" +
@@ -263,6 +363,12 @@ public class MainActivity extends BridgeActivity {
         }
 
         @JavascriptInterface
+        public String getAppSha1() {
+            String sha1 = getInstalledApkSha1();
+            return sha1 != null ? sha1 : "";
+        }
+
+        @JavascriptInterface
         public void setSystemBarAppearance(final boolean isDark) {
             runOnUiThread(() -> applySystemBarAppearance(isDark));
         }
@@ -271,12 +377,35 @@ public class MainActivity extends BridgeActivity {
         public void startGoogleSignIn(final String rawServerClientId) {
             final String clientId = rawServerClientId != null ? rawServerClientId.trim() : "";
             if (!GOOGLE_CLIENT_ID_PATTERN.matcher(clientId).matches()) {
-                sendAuthResult(false, null, "error", "Invalid OAuth client ID configuration");
+                sendAuthResult(
+                    false,
+                    null,
+                    "error",
+                    "Invalid OAuth client ID configuration.",
+                    null,
+                    getInstalledApkSha1()
+                );
                 return;
             }
 
             runOnUiThread(() -> {
                 try {
+                    int playStatus =
+                        GoogleApiAvailability.getInstance().isGooglePlayServicesAvailable(MainActivity.this);
+                    if (playStatus != ConnectionResult.SUCCESS) {
+                        sendAuthResult(
+                            false,
+                            null,
+                            "play_services_unavailable",
+                            "Google Play Services is unavailable or needs an update (code " +
+                                playStatus +
+                                ").",
+                            playStatus,
+                            null
+                        );
+                        return;
+                    }
+
                     GoogleSignInOptions gso = new GoogleSignInOptions.Builder(
                         GoogleSignInOptions.DEFAULT_SIGN_IN
                     )
@@ -284,17 +413,19 @@ public class MainActivity extends BridgeActivity {
                         .requestEmail()
                         .build();
                     googleSignInClient = GoogleSignIn.getClient(MainActivity.this, gso);
-                    // Clear cached selection so the user can always pick their Google account cleanly
-                    googleSignInClient.signOut().addOnCompleteListener(task -> {
-                        try {
-                            Intent signInIntent = googleSignInClient.getSignInIntent();
-                            googleSignInLauncher.launch(signInIntent);
-                        } catch (Exception e) {
-                            sendAuthResult(false, null, "error", "Could not open Google account picker");
-                        }
-                    });
+                    Intent signInIntent = googleSignInClient.getSignInIntent();
+                    googleSignInLauncher.launch(signInIntent);
                 } catch (Exception e) {
-                    sendAuthResult(false, null, "error", "Could not initialize Google Sign-In");
+                    Log.e(TAG, "Failed to launch Google Sign-In intent", e);
+                    sendAuthResult(
+                        false,
+                        null,
+                        "error",
+                        "Could not open Google account picker: " +
+                            (e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName()),
+                        null,
+                        getInstalledApkSha1()
+                    );
                 }
             });
         }

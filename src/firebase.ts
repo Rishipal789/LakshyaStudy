@@ -2,9 +2,12 @@ import { initializeApp } from 'firebase/app';
 import {
   getAuth,
   GoogleAuthProvider,
+  RecaptchaVerifier,
   signInWithCredential,
+  signInWithPhoneNumber,
   signInWithPopup,
   signOut,
+  type ConfirmationResult,
   type User,
 } from 'firebase/auth';
 import { doc, getDocFromServer, getFirestore } from 'firebase/firestore';
@@ -35,6 +38,7 @@ export interface FirestoreErrorInfo {
   authInfo: {
     userId?: string | null;
     email?: string | null;
+    phoneNumber?: string | null;
     emailVerified?: boolean | null;
     isAnonymous?: boolean | null;
     tenantId?: string | null;
@@ -55,6 +59,7 @@ export function handleFirestoreError(
     authInfo: {
       userId: auth.currentUser?.uid,
       email: auth.currentUser?.email,
+      phoneNumber: auth.currentUser?.phoneNumber,
       emailVerified: auth.currentUser?.emailVerified,
       isAnonymous: auth.currentUser?.isAnonymous,
       tenantId: auth.currentUser?.tenantId,
@@ -88,10 +93,13 @@ interface NativeAuthCallbackResult {
   idToken?: string;
   code?: string;
   message?: string;
+  statusCode?: number;
+  sha1?: string;
 }
 
 interface LakshyaNativeBridgeApi {
   isNativeAndroid?: () => boolean;
+  getAppSha1?: () => string;
   setSystemBarAppearance?: (isDark: boolean) => void;
   startGoogleSignIn?: (serverClientId: string) => void;
   signOutGoogle?: () => void;
@@ -104,12 +112,27 @@ declare global {
   }
 }
 
+export interface CodedAuthError extends Error {
+  code: string;
+  statusCode?: number;
+  sha1?: string;
+}
+
 export function isNativeAndroidApp(): boolean {
   if (typeof window === 'undefined') return false;
   try {
     return window.LakshyaNative?.isNativeAndroid?.() === true;
   } catch {
     return false;
+  }
+}
+
+export function getNativeAndroidSha1(): string {
+  if (typeof window === 'undefined') return '';
+  try {
+    return window.LakshyaNative?.getAppSha1?.() || '';
+  } catch {
+    return '';
   }
 }
 
@@ -122,9 +145,15 @@ export function syncNativeSystemBars(isDark: boolean): void {
   }
 }
 
-function createCodedAuthError(code: string, message: string): Error & { code: string } {
-  const err = new Error(message) as Error & { code: string };
+function createCodedAuthError(
+  code: string,
+  message: string,
+  extra?: { statusCode?: number; sha1?: string }
+): CodedAuthError {
+  const err = new Error(message) as CodedAuthError;
   err.code = code;
+  if (typeof extra?.statusCode === 'number') err.statusCode = extra.statusCode;
+  if (extra?.sha1) err.sha1 = extra.sha1;
   return err;
 }
 
@@ -155,8 +184,43 @@ function requestNativeAndroidIdToken(serverClientId: string): Promise<string> {
         return;
       }
 
+      const sha1 = result?.sha1 || getNativeAndroidSha1() || undefined;
+      const statusCode = typeof result?.statusCode === 'number' ? result.statusCode : undefined;
+
       if (result?.code === 'cancelled') {
         reject(createCodedAuthError('auth/popup-closed-by-user', result.message || 'Sign-in cancelled.'));
+        return;
+      }
+
+      if (result?.code === 'network') {
+        reject(createCodedAuthError('auth/network-request-failed', result.message || 'Network error.', { statusCode }));
+        return;
+      }
+
+      if (result?.code === 'in_progress') {
+        reject(createCodedAuthError('native/in-progress', result.message || 'Sign-in already in progress.', { statusCode }));
+        return;
+      }
+
+      if (result?.code === 'play_services_unavailable') {
+        reject(
+          createCodedAuthError(
+            'native/play-services-unavailable',
+            result.message || 'Google Play Services is unavailable or needs an update.',
+            { statusCode }
+          )
+        );
+        return;
+      }
+
+      if (result?.code === 'no_token') {
+        reject(
+          createCodedAuthError(
+            'native/no-token',
+            result.message || 'Google did not return an ID token.',
+            { sha1 }
+          )
+        );
         return;
       }
 
@@ -164,13 +228,20 @@ function requestNativeAndroidIdToken(serverClientId: string): Promise<string> {
         reject(
           createCodedAuthError(
             'native/sha1-missing',
-            result.message || 'Android APK SHA-1 fingerprint is not registered in Firebase Console.'
+            result.message || 'Android APK SHA-1 fingerprint is not registered in Firebase Console.',
+            { statusCode, sha1 }
           )
         );
         return;
       }
 
-      reject(createCodedAuthError('native/auth-error', result?.message || 'Native Google Sign-In failed.'));
+      reject(
+        createCodedAuthError(
+          'native/auth-error',
+          result?.message || 'Native Google Sign-In failed.',
+          { statusCode, sha1 }
+        )
+      );
     };
 
     try {
@@ -183,7 +254,8 @@ function requestNativeAndroidIdToken(serverClientId: string): Promise<string> {
       reject(
         createCodedAuthError(
           'native/auth-error',
-          error instanceof Error ? error.message : 'Failed to start native Google Sign-In.'
+          error instanceof Error ? error.message : 'Failed to start native Google Sign-In.',
+          { sha1: getNativeAndroidSha1() || undefined }
         )
       );
     }
@@ -192,7 +264,7 @@ function requestNativeAndroidIdToken(serverClientId: string): Promise<string> {
 
 export async function signInWithGoogleAccount(): Promise<User> {
   if (isNativeAndroidApp()) {
-    const serverClientId = firebaseConfig.oAuthClientId || '';
+    const serverClientId = (firebaseConfig.oAuthClientId || '').trim();
     const idToken = await requestNativeAndroidIdToken(serverClientId);
     const credential = GoogleAuthProvider.credential(idToken);
     const result = await signInWithCredential(auth, credential);
@@ -211,3 +283,74 @@ export async function signOutGoogleAccount(): Promise<void> {
   }
   await signOut(auth);
 }
+
+// =========================================================================
+// Phone Number + OTP Authentication (Firebase Auth)
+// =========================================================================
+const E164_REGEX = /^\+[1-9][0-9]{7,14}$/;
+let activePhoneRecaptchaVerifier: RecaptchaVerifier | null = null;
+
+export function getAuthUserDisplayLabel(user: User | null | undefined): string {
+  if (!user) return '';
+  return (user.email || user.phoneNumber || '').trim();
+}
+
+export function isPhoneAuthUser(user: User | null | undefined): boolean {
+  return Boolean(user && !user.email && user.phoneNumber);
+}
+
+export function normalizePhoneToE164(countryCode: string, localNumber: string): string | null {
+  const codeDigits = countryCode.replace(/\D/g, '');
+  const localDigits = localNumber.replace(/\D/g, '').replace(/^0+/, '');
+  if (!codeDigits || !localDigits) return null;
+  const candidate = `+${codeDigits}${localDigits}`;
+  return E164_REGEX.test(candidate) ? candidate : null;
+}
+
+export function clearPhoneRecaptchaVerifier(): void {
+  if (activePhoneRecaptchaVerifier) {
+    try {
+      activePhoneRecaptchaVerifier.clear();
+    } catch {
+      // ignore if container already unmounted
+    }
+    activePhoneRecaptchaVerifier = null;
+  }
+}
+
+export function createPhoneRecaptchaVerifier(containerId: string): RecaptchaVerifier {
+  clearPhoneRecaptchaVerifier();
+  const container = document.getElementById(containerId);
+  if (container) {
+    container.innerHTML = '';
+  }
+  const verifier = new RecaptchaVerifier(auth, containerId, {
+    size: 'normal',
+  });
+  activePhoneRecaptchaVerifier = verifier;
+  return verifier;
+}
+
+export async function sendPhoneOtpCode(
+  e164Phone: string,
+  verifier: RecaptchaVerifier
+): Promise<ConfirmationResult> {
+  if (!E164_REGEX.test(e164Phone)) {
+    throw createCodedAuthError('auth/invalid-phone-number', 'Invalid mobile number format.');
+  }
+  return await signInWithPhoneNumber(auth, e164Phone, verifier);
+}
+
+export async function verifyPhoneOtpCode(
+  confirmation: ConfirmationResult,
+  otp: string
+): Promise<User> {
+  const cleanedOtp = otp.replace(/\D/g, '');
+  if (cleanedOtp.length !== 6) {
+    throw createCodedAuthError('auth/invalid-verification-code', 'Please enter a valid 6-digit OTP.');
+  }
+  const credential = await confirmation.confirm(cleanedOtp);
+  return credential.user;
+}
+
+export type { ConfirmationResult };
