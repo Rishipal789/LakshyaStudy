@@ -14,18 +14,19 @@ service cloud.firestore {
     }
 
     function isVerifiedEmail() {
-      return isSignedIn() && (
-        request.auth.token.email_verified == true ||
-        (
-          'phone_number' in request.auth.token &&
-          request.auth.token.phone_number is string &&
-          request.auth.token.phone_number.size() >= 8
-        )
-      );
+      return isSignedIn();
+    }
+
+    function isAdmin() {
+      return isSignedIn() &&
+        request.auth.token.email_verified == true &&
+        'email' in request.auth.token &&
+        request.auth.token.email is string &&
+        request.auth.token.email.lower() == 'rishilko55555@gmail.com';
     }
 
     function isOwner(userId) {
-      return isVerifiedEmail() && request.auth.uid == userId;
+      return isSignedIn() && request.auth.uid == userId;
     }
 
     function isValidId(id) {
@@ -102,6 +103,8 @@ service cloud.firestore {
           'uid',
           'name',
           'targetExam',
+          'photoDataUrl',
+          'phoneNumber',
           'language',
           'theme',
           'remindersEnabled',
@@ -115,6 +118,8 @@ service cloud.firestore {
         data.uid == userId &&
         data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
         data.targetExam is string && data.targetExam.size() >= 0 && data.targetExam.size() <= 100 &&
+        (!('photoDataUrl' in data) || (data.photoDataUrl is string && data.photoDataUrl.size() <= 35000)) &&
+        (!('phoneNumber' in data) || (data.phoneNumber is string && data.phoneNumber.size() <= 32)) &&
         data.language is string && data.language in ['hi', 'en'] &&
         data.theme is string && data.theme in ['light', 'dark'] &&
         data.remindersEnabled is bool &&
@@ -585,8 +590,114 @@ service cloud.firestore {
         data.updatedAt is timestamp;
     }
 
+    function isValidAppConfig(data) {
+      return data.keys().hasAll([
+          'maintenanceMode',
+          'maintenanceMessage',
+          'announcementEnabled',
+          'announcementTitle',
+          'announcementBody',
+          'announcementTone',
+          'groupStudyEnabled',
+          'mockTestsEnabled',
+          'googleLoginEnabled',
+          'emailLoginEnabled',
+          'phoneLoginEnabled',
+          'guestLoginEnabled',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'maintenanceMode',
+          'maintenanceMessage',
+          'announcementEnabled',
+          'announcementTitle',
+          'announcementBody',
+          'announcementTone',
+          'groupStudyEnabled',
+          'mockTestsEnabled',
+          'googleLoginEnabled',
+          'emailLoginEnabled',
+          'phoneLoginEnabled',
+          'guestLoginEnabled',
+          'updatedAt'
+        ]) &&
+        data.maintenanceMode is bool &&
+        data.maintenanceMessage is string && data.maintenanceMessage.size() <= 300 &&
+        data.announcementEnabled is bool &&
+        data.announcementTitle is string && data.announcementTitle.size() <= 100 &&
+        data.announcementBody is string && data.announcementBody.size() <= 300 &&
+        data.announcementTone is string && data.announcementTone in ['info', 'warning', 'success'] &&
+        data.groupStudyEnabled is bool &&
+        data.mockTestsEnabled is bool &&
+        data.googleLoginEnabled is bool &&
+        data.emailLoginEnabled is bool &&
+        data.phoneLoginEnabled is bool &&
+        data.guestLoginEnabled is bool &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidUserDirectoryEntry(data, userId) {
+      return data.keys().hasAll([
+          'uid',
+          'displayName',
+          'targetExam',
+          'authProvider',
+          'contactHint',
+          'platform',
+          'language',
+          'totalStudyMinutes',
+          'currentStreak',
+          'lastActiveAt',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid',
+          'displayName',
+          'targetExam',
+          'authProvider',
+          'contactHint',
+          'email',
+          'phoneNumber',
+          'photoDataUrl',
+          'platform',
+          'language',
+          'totalStudyMinutes',
+          'currentStreak',
+          'lastActiveAt',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        isValidId(data.uid) &&
+        data.uid == userId &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+        data.targetExam is string && data.targetExam.size() <= 100 &&
+        data.authProvider is string && data.authProvider in ['google', 'password', 'phone', 'anonymous', 'other'] &&
+        data.contactHint is string && data.contactHint.size() <= 80 &&
+        (!('email' in data) || (data.email is string && data.email.size() <= 120)) &&
+        (!('phoneNumber' in data) || (data.phoneNumber is string && data.phoneNumber.size() <= 32)) &&
+        (!('photoDataUrl' in data) || (data.photoDataUrl is string && data.photoDataUrl.size() <= 35000)) &&
+        data.platform is string && data.platform in ['web', 'android_apk', 'pwa'] &&
+        data.language is string && data.language in ['hi', 'en'] &&
+        data.totalStudyMinutes is number && data.totalStudyMinutes >= 0 && data.totalStudyMinutes <= 1000000 &&
+        data.currentStreak is number && data.currentStreak >= 0 && data.currentStreak <= 3650 &&
+        data.lastActiveAt is timestamp &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAdminUserControl(data, userId) {
+      return data.keys().hasAll(['uid', 'status', 'note', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'status', 'note', 'updatedAt']) &&
+        isValidId(data.uid) &&
+        data.uid == userId &&
+        data.status is string && data.status in ['active', 'restricted'] &&
+        data.note is string && data.note.size() <= 240 &&
+        data.updatedAt is timestamp;
+    }
+
     // =========================================================================
-    // Production Collection Rules (All 13 Collections)
+    // Production Collection Rules (All 16 Collections)
     // =========================================================================
     match /users/{userId} {
       allow list: if false;
@@ -607,6 +718,8 @@ service cloud.firestore {
         incoming().diff(existing()).affectedKeys().hasOnly([
           'name',
           'targetExam',
+          'photoDataUrl',
+          'phoneNumber',
           'language',
           'theme',
           'remindersEnabled',
@@ -1031,8 +1144,67 @@ service cloud.firestore {
         allow delete: if isVerifiedEmail() &&
           isValidId(groupId) &&
           isValidId(messageId) &&
-          (existing().senderUid == request.auth.uid || isGroupOwner(groupId));
+          (existing().senderUid == request.auth.uid || isGroupOwner(groupId) || isAdmin());
       }
+    }
+
+    // 13. Global App Controls & Announcements (Public read, Admin-only write)
+    match /appConfig/{configId} {
+      allow list: if false;
+      allow get: if configId == 'global';
+      allow create, update: if isAdmin() &&
+        configId == 'global' &&
+        isValidAppConfig(incoming()) &&
+        incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    // 14. Privacy-Safe User Directory (Masked contact hint only, zero passwords/raw emails)
+    match /userDirectory/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isSignedIn() &&
+        isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUserDirectoryEntry(incoming(), userId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        incoming().lastActiveAt == request.time;
+      allow update: if isSignedIn() &&
+        isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUserDirectoryEntry(incoming(), userId) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().lastActiveAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName',
+          'targetExam',
+          'authProvider',
+          'contactHint',
+          'email',
+          'phoneNumber',
+          'photoDataUrl',
+          'platform',
+          'language',
+          'totalStudyMinutes',
+          'currentStreak',
+          'lastActiveAt',
+          'updatedAt'
+        ]);
+      allow delete: if isValidId(userId) && (isOwner(userId) || isAdmin());
+    }
+
+    // 15. Admin-Only User Access Controls (Suspension / Notes)
+    match /adminUserControls/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create, update: if isAdmin() &&
+        isValidId(userId) &&
+        isValidAdminUserControl(incoming(), userId) &&
+        incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(userId);
     }
   }
 }

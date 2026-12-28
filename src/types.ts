@@ -162,6 +162,8 @@ export interface LiveBreakTimerState {
 export interface UserProfile {
   name: string;
   targetExam: string;
+  photoDataUrl?: string;
+  phoneNumber?: string;
   updatedAt: string;
 }
 

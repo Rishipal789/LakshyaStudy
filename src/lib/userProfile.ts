@@ -25,6 +25,13 @@ export const POPULAR_TARGET_EXAMS: string[] = [
   'CA / CS',
 ];
 
+export function isSafeAvatarUrl(val: unknown): val is string {
+  if (typeof val !== 'string') return false;
+  const trimmed = val.trim();
+  if (!trimmed || trimmed.length > 35000) return false;
+  return trimmed.startsWith('data:image/') || trimmed.startsWith('https://');
+}
+
 export function loadUserProfile(): UserProfile | null {
   try {
     const raw = localStorage.getItem(USER_PROFILE_STORAGE_KEY);
@@ -40,7 +47,7 @@ export function loadUserProfile(): UserProfile | null {
     const name = parsed.name.trim();
     const targetExam = parsed.targetExam.trim();
     if (!name || !targetExam) return null;
-    return {
+    const out: UserProfile = {
       name,
       targetExam,
       updatedAt:
@@ -48,6 +55,13 @@ export function loadUserProfile(): UserProfile | null {
           ? parsed.updatedAt
           : new Date().toISOString(),
     };
+    if (isSafeAvatarUrl(parsed.photoDataUrl)) {
+      out.photoDataUrl = parsed.photoDataUrl.trim();
+    }
+    if (typeof parsed.phoneNumber === 'string' && parsed.phoneNumber.trim()) {
+      out.phoneNumber = parsed.phoneNumber.trim().slice(0, 32);
+    }
+    return out;
   } catch {
     return null;
   }
@@ -59,6 +73,57 @@ export function saveUserProfile(profile: UserProfile): void {
   } catch {
     // ignore storage errors
   }
+}
+
+export async function compressAvatarFileToDataUrl(file: File): Promise<string> {
+  if (!file.type || !file.type.startsWith('image/')) {
+    throw new Error('Please choose a valid image file (JPG, PNG, or WebP).');
+  }
+  if (file.size > 10 * 1024 * 1024) {
+    throw new Error('Image is too large. Please pick an image under 10 MB.');
+  }
+
+  return await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('Could not read the selected image.'));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error('Invalid image file.'));
+      img.onload = () => {
+        try {
+          const SIZE = 160;
+          const canvas = document.createElement('canvas');
+          canvas.width = SIZE;
+          canvas.height = SIZE;
+          const ctx = canvas.getContext('2d');
+          if (!ctx) {
+            reject(new Error('Image processing is not supported on this device.'));
+            return;
+          }
+
+          // Center-crop square avatar
+          const minSide = Math.min(img.naturalWidth || img.width, img.naturalHeight || img.height);
+          const sx = Math.max(0, ((img.naturalWidth || img.width) - minSide) / 2);
+          const sy = Math.max(0, ((img.naturalHeight || img.height) - minSide) / 2);
+          ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, SIZE, SIZE);
+
+          let dataUrl = canvas.toDataURL('image/jpeg', 0.72);
+          if (dataUrl.length > 32000) {
+            dataUrl = canvas.toDataURL('image/jpeg', 0.52);
+          }
+          if (dataUrl.length > 35000) {
+            reject(new Error('Compressed image is still too large. Please pick a simpler photo.'));
+            return;
+          }
+          resolve(dataUrl);
+        } catch {
+          reject(new Error('Could not process profile photo.'));
+        }
+      };
+      img.src = String(reader.result || '');
+    };
+    reader.readAsDataURL(file);
+  });
 }
 
 export function getGreetingPeriod(date: Date = new Date()): GreetingPeriod {

@@ -20,6 +20,7 @@ import {
   Lock,
   LogIn,
   LogOut,
+  Mail,
   MessageSquare,
   Play,
   Plus,
@@ -30,6 +31,7 @@ import {
   Square,
   Trash2,
   Trophy,
+  UserRound,
   Users,
   X,
 } from 'lucide-react';
@@ -44,6 +46,8 @@ import type {
 } from '../types';
 import { getSubjectLabel } from '../i18n';
 import { getLocalDateKey } from '../lib/studyStorage';
+import type { AuthModalTab } from './AuthOptionsModal';
+import { DEFAULT_APP_CONFIG, type GlobalAppConfig } from '../lib/adminControl';
 import {
   LIVE_HEARTBEAT_INTERVAL_MS,
   computeStudyTotals,
@@ -91,8 +95,9 @@ interface GroupStudyViewProps {
   records: Record<string, DailyStudyRecord>;
   focusSessions: FocusSessionLog[];
   stats: StreakStats;
+  appConfig?: GlobalAppConfig;
   onGoogleSignIn: () => void;
-  onPhoneSignIn?: () => void;
+  onOpenAuthModal?: (tab: AuthModalTab) => void;
   onLogGroupFocusSession: (session: {
     title: string;
     subject: SubjectId;
@@ -125,8 +130,9 @@ export function GroupStudyView({
   records,
   focusSessions,
   stats,
+  appConfig = DEFAULT_APP_CONFIG,
   onGoogleSignIn,
-  onPhoneSignIn,
+  onOpenAuthModal,
   onLogGroupFocusSession,
 }: GroupStudyViewProps) {
   const isHi = lang === 'hi';
@@ -872,35 +878,57 @@ export function GroupStudyView({
             </div>
           </div>
 
-          <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
-            <button
-              type="button"
-              disabled={authBusy}
-              onClick={onGoogleSignIn}
-              className="inline-flex min-h-[46px] w-full items-center justify-center gap-2.5 rounded-xl bg-blue-700 px-6 py-3 text-sm font-semibold text-white shadow-sm hover:bg-blue-800 disabled:opacity-60 whitespace-nowrap sm:w-auto dark:bg-blue-600 dark:text-white dark:hover:bg-blue-500"
-            >
-              <LogIn className="h-4 w-4" />
-              <span>
-                {authBusy
-                  ? isHi
-                    ? 'लॉगिन हो रहा है...'
-                    : 'Signing in...'
-                  : isHi
-                    ? 'Google से लॉगिन कर शुरू करें'
-                    : 'Sign in with Google to Join'}
-              </span>
-            </button>
-            {onPhoneSignIn && (
+          <div className="mt-8 flex flex-wrap items-center justify-center gap-2.5">
+            {appConfig.googleLoginEnabled && (
               <button
                 type="button"
                 disabled={authBusy}
-                onClick={onPhoneSignIn}
-                className="inline-flex min-h-[46px] w-full items-center justify-center gap-2.5 rounded-xl border border-blue-200 bg-blue-50 px-6 py-3 text-sm font-semibold text-blue-800 shadow-xs hover:bg-blue-100 disabled:opacity-60 whitespace-nowrap sm:w-auto dark:border-blue-700/70 dark:bg-blue-950/60 dark:text-blue-200 dark:hover:bg-blue-900/60"
+                onClick={onGoogleSignIn}
+                className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-blue-700 px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-blue-800 disabled:opacity-60 whitespace-nowrap dark:bg-blue-600 dark:text-white dark:hover:bg-blue-500"
+              >
+                <LogIn className="h-4 w-4" />
+                <span>
+                  {authBusy
+                    ? isHi
+                      ? 'लॉगिन हो रहा है...'
+                      : 'Signing in...'
+                    : isHi
+                      ? 'Google से लॉगिन'
+                      : 'Google Sign-In'}
+                </span>
+              </button>
+            )}
+            {onOpenAuthModal && appConfig.emailLoginEnabled && (
+              <button
+                type="button"
+                disabled={authBusy}
+                onClick={() => onOpenAuthModal('email')}
+                className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-blue-200 bg-blue-50 px-5 py-2.5 text-sm font-semibold text-blue-800 hover:bg-blue-100 disabled:opacity-60 whitespace-nowrap dark:border-blue-700/70 dark:bg-blue-950/60 dark:text-blue-200"
+              >
+                <Mail className="h-4 w-4" />
+                <span>{isHi ? 'ईमेल / पासवर्ड' : 'Email / Password'}</span>
+              </button>
+            )}
+            {onOpenAuthModal && appConfig.guestLoginEnabled && (
+              <button
+                type="button"
+                disabled={authBusy}
+                onClick={() => onOpenAuthModal('guest')}
+                className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-5 py-2.5 text-sm font-semibold text-emerald-800 hover:bg-emerald-100 disabled:opacity-60 whitespace-nowrap dark:border-emerald-700/70 dark:bg-emerald-950/60 dark:text-emerald-200"
+              >
+                <UserRound className="h-4 w-4" />
+                <span>{isHi ? 'गेस्ट के रूप में जुड़ें' : 'Join as Guest'}</span>
+              </button>
+            )}
+            {onOpenAuthModal && appConfig.phoneLoginEnabled && (
+              <button
+                type="button"
+                disabled={authBusy}
+                onClick={() => onOpenAuthModal('phone')}
+                className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-indigo-200 bg-indigo-50 px-5 py-2.5 text-sm font-semibold text-indigo-800 hover:bg-indigo-100 disabled:opacity-60 whitespace-nowrap dark:border-indigo-700/70 dark:bg-indigo-950/60 dark:text-indigo-200"
               >
                 <Smartphone className="h-4 w-4" />
-                <span>
-                  {isHi ? 'मोबाइल OTP से लॉगिन करें' : 'Sign in with Mobile OTP'}
-                </span>
+                <span>{isHi ? 'मोबाइल OTP' : 'Mobile OTP'}</span>
               </button>
             )}
           </div>

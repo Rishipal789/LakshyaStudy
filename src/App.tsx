@@ -12,17 +12,20 @@ import {
   Download,
   FileCheck2,
   Flame,
+  Megaphone,
   Menu,
   Moon,
   PlayCircle,
   Plus,
   Settings,
+  ShieldAlert,
   ShieldCheck,
   Sparkles,
   Sun,
   Target,
   Timer,
   Users,
+  Wrench,
   X,
 } from 'lucide-react';
 import { onAuthStateChanged, type User as FirebaseUser } from 'firebase/auth';
@@ -98,7 +101,11 @@ import { FocusTimerDrawer } from './components/FocusTimerDrawer';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { WATERMARK_TEXT } from './components/WatermarkOverlay';
 import { WelcomeStartPage } from './components/WelcomeStartPage';
-import { PhoneOtpModal } from './components/PhoneOtpModal';
+import {
+  AuthOptionsModal,
+  type AuthEmailMode,
+  type AuthModalTab,
+} from './components/AuthOptionsModal';
 import { UserGreetingBanner } from './components/UserGreetingBanner';
 import { ClickRippleEffect } from './components/ClickRippleEffect';
 import {
@@ -120,11 +127,21 @@ import {
 import { loadSavedYtMusicPresets, saveSavedYtMusicPresets } from './lib/youtube';
 import {
   auth,
+  getAuthUserDisplayLabel,
   isNativeAndroidApp,
+  isOwnerAdminUser,
   signInWithGoogleAccount,
   signOutGoogleAccount,
   syncNativeSystemBars,
 } from './firebase';
+import {
+  DEFAULT_APP_CONFIG,
+  subscribeGlobalAppConfig,
+  subscribeOwnAdminControl,
+  syncOwnDirectoryHeartbeat,
+  type AdminUserControl,
+  type GlobalAppConfig,
+} from './lib/adminControl';
 import {
   bootstrapUserCloudAccount,
   createCloudSyncTracker,
@@ -285,10 +302,17 @@ export default function App() {
     restored: boolean;
     email: string;
   } | null>(null);
-  const [phoneModalOpen, setPhoneModalOpen] = useState(false);
+  const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [authModalInitialTab, setAuthModalInitialTab] = useState<AuthModalTab>('email');
+  const [authModalInitialEmailMode, setAuthModalInitialEmailMode] =
+    useState<AuthEmailMode>('signup');
+  const [appConfig, setAppConfig] = useState<GlobalAppConfig>(DEFAULT_APP_CONFIG);
+  const [ownControl, setOwnControl] = useState<AdminUserControl | null>(null);
+  const [dismissedAnnouncementKey, setDismissedAnnouncementKey] = useState<string>('');
   const [fatalFirestoreError, setFatalFirestoreError] = useState<Error | null>(null);
   const cloudTrackerRef = useRef<CloudSyncTracker>(createCloudSyncTracker());
   const userInitiatedSignInRef = useRef(false);
+  const lastDirectorySyncKeyRef = useRef('');
 
   const [targetModalOpen, setTargetModalOpen] = useState(false);
   const [noteCreateModalOpen, setNoteCreateModalOpen] = useState(false);
@@ -444,7 +468,27 @@ export default function App() {
   // 2. Cloud recovery bootstrap + real-time multi-device Firestore listeners
   const activeCloudUid = firebaseUser?.uid || null;
   const activeCloudName = firebaseUser?.displayName || null;
-  const activeCloudEmail = firebaseUser?.email || firebaseUser?.phoneNumber || '';
+  const activeCloudEmail = getAuthUserDisplayLabel(firebaseUser);
+
+  // Subscribe to global admin app config (sign-in toggles, feature switches, banners)
+  useEffect(() => {
+    const unsub = subscribeGlobalAppConfig((nextCfg) => {
+      setAppConfig(nextCfg);
+    });
+    return () => unsub();
+  }, []);
+
+  // Subscribe to own admin moderation status (restricted / active)
+  useEffect(() => {
+    if (!authReady || !activeCloudUid) {
+      setOwnControl(null);
+      return;
+    }
+    const unsub = subscribeOwnAdminControl(activeCloudUid, (nextCtrl) => {
+      setOwnControl(nextCtrl);
+    });
+    return () => unsub();
+  }, [authReady, activeCloudUid]);
 
   useEffect(() => {
     if (!authReady || !activeCloudUid) {
@@ -664,12 +708,50 @@ export default function App() {
     }
   }, [lang]);
 
-  const handleOpenPhoneSignIn = useCallback(() => {
-    setAuthError(null);
-    setPhoneModalOpen(true);
-  }, []);
+  const handleOpenAuthModal = useCallback(
+    (initialTab: AuthModalTab = 'email', emailMode: AuthEmailMode = 'signup') => {
+      setAuthError(null);
+      setAuthModalInitialTab(initialTab);
+      setAuthModalInitialEmailMode(emailMode);
+      setAuthModalOpen(true);
+    },
+    []
+  );
 
-  const handlePhoneVerified = useCallback(() => {
+  const handleSaveProfilePartial = useCallback(
+    (partial: { name?: string; photoDataUrl?: string; phoneNumber?: string }) => {
+      setUserProfile((prev) => {
+        const next: UserProfile = {
+          name: partial.name?.trim() || prev?.name || '',
+          targetExam: prev?.targetExam || '',
+          ...(partial.photoDataUrl !== undefined
+            ? partial.photoDataUrl
+              ? { photoDataUrl: partial.photoDataUrl }
+              : {}
+            : prev?.photoDataUrl
+              ? { photoDataUrl: prev.photoDataUrl }
+              : {}),
+          ...(partial.phoneNumber !== undefined
+            ? partial.phoneNumber
+              ? { phoneNumber: partial.phoneNumber }
+              : {}
+            : prev?.phoneNumber
+              ? { phoneNumber: prev.phoneNumber }
+              : {}),
+          updatedAt: new Date().toISOString(),
+        };
+        if (next.name && next.targetExam) {
+          saveUserProfile(next);
+        } else {
+          setEditingProfile(true);
+        }
+        return next;
+      });
+    },
+    []
+  );
+
+  const handleAuthModalSignedIn = useCallback(() => {
     setAuthError(null);
     userInitiatedSignInRef.current = true;
   }, []);
@@ -741,6 +823,49 @@ export default function App() {
     () => calculateStreakStats(records, focusSessions),
     [records, focusSessions]
   );
+
+  // Sync admin directory entry (profile photo, contact email/phone, provider, platform, study totals)
+  useEffect(() => {
+    if (!authReady || !firebaseUser) {
+      lastDirectorySyncKeyRef.current = '';
+      return;
+    }
+    const displayName = (userProfile?.name || firebaseUser.displayName || (firebaseUser.isAnonymous ? 'Guest Student' : 'Student')).trim();
+    const targetExam = (userProfile?.targetExam || '').trim();
+    const profilePhoneNumber = (userProfile?.phoneNumber || '').trim();
+    const photoDataUrl = userProfile?.photoDataUrl || '';
+    const photoSig = photoDataUrl ? `${photoDataUrl.length}:${photoDataUrl.slice(-16)}` : '';
+    const syncKey = `${firebaseUser.uid}|${displayName}|${targetExam}|${profilePhoneNumber}|${photoSig}|${lang}|${stats.totalStudyMinutes}|${stats.currentStreak}`;
+    if (syncKey === lastDirectorySyncKeyRef.current) return;
+
+    const timer = window.setTimeout(() => {
+      lastDirectorySyncKeyRef.current = syncKey;
+      syncOwnDirectoryHeartbeat({
+        user: firebaseUser,
+        displayName,
+        targetExam,
+        language: lang,
+        totalStudyMinutes: stats.totalStudyMinutes,
+        currentStreak: stats.currentStreak,
+        profilePhoneNumber,
+        photoDataUrl,
+      }).catch(() => {
+        // Non-blocking telemetry sync
+      });
+    }, 1200);
+
+    return () => window.clearTimeout(timer);
+  }, [
+    authReady,
+    firebaseUser,
+    userProfile?.name,
+    userProfile?.targetExam,
+    userProfile?.phoneNumber,
+    userProfile?.photoDataUrl,
+    lang,
+    stats.totalStudyMinutes,
+    stats.currentStreak,
+  ]);
 
   // Evaluate milestone badges and celebrate newly unlocked achievements
   useEffect(() => {
@@ -1538,6 +1663,34 @@ export default function App() {
     throw fatalFirestoreError;
   }
 
+  if (ownControl?.status === 'restricted' && !isOwnerAdminUser(firebaseUser)) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-slate-50 p-4 dark:bg-slate-950">
+        <div className="w-full max-w-md rounded-2xl border border-rose-200 bg-white p-7 text-center shadow-xl dark:border-rose-900/60 dark:bg-slate-900">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300">
+            <ShieldAlert className="h-6 w-6" />
+          </div>
+          <h1 className="mt-4 text-lg font-bold text-slate-900 dark:text-white">
+            {lang === 'hi' ? 'आपका खाता अस्थायी रूप से सीमित है' : 'Account Temporarily Restricted'}
+          </h1>
+          <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">
+            {lang === 'hi'
+              ? 'एडमिन द्वारा आपके खाते की पहुँच अस्थायी रूप से रोकी गई है। कृपया अधिक जानकारी के लिए ऐप एडमिन से संपर्क करें।'
+              : 'Access for this account has been temporarily restricted by the platform administrator.'}
+          </p>
+          <button
+            type="button"
+            disabled={authBusy}
+            onClick={handleGoogleSignOut}
+            className="mt-6 inline-flex min-h-[42px] items-center justify-center rounded-xl bg-slate-900 px-5 text-sm font-semibold text-white hover:bg-slate-800 dark:bg-blue-600 dark:hover:bg-blue-500"
+          >
+            {UI_TEXT[lang].googleSignOutBtn}
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   if (!userProfile || editingProfile) {
     return (
       <div className="relative min-h-screen text-[#0F172A]">
@@ -1563,8 +1716,9 @@ export default function App() {
           authReady={authReady}
           authBusy={authBusy}
           authError={authError}
+          appConfig={appConfig}
           onGoogleSignIn={handleGoogleSignIn}
-          onPhoneSignIn={handleOpenPhoneSignIn}
+          onOpenAuthModal={handleOpenAuthModal}
           onGoogleSignOut={handleGoogleSignOut}
           onToggleLanguage={() => setLang((prev) => (prev === 'hi' ? 'en' : 'hi'))}
           onToggleTheme={handleToggleTheme}
@@ -1572,11 +1726,17 @@ export default function App() {
           onCancelEdit={userProfile ? () => setEditingProfile(false) : undefined}
         />
 
-        <PhoneOtpModal
-          isOpen={phoneModalOpen}
+        <AuthOptionsModal
+          isOpen={authModalOpen}
           lang={lang}
-          onClose={() => setPhoneModalOpen(false)}
-          onVerified={handlePhoneVerified}
+          initialTab={authModalInitialTab}
+          initialEmailMode={authModalInitialEmailMode}
+          appConfig={appConfig}
+          googleBusy={authBusy}
+          onGoogleSignIn={handleGoogleSignIn}
+          onSaveProfilePartial={handleSaveProfilePartial}
+          onClose={() => setAuthModalOpen(false)}
+          onSignedIn={handleAuthModalSignedIn}
         />
       </div>
     );
@@ -1942,6 +2102,65 @@ export default function App() {
               : 'mx-auto w-full max-w-[1320px] flex-1 px-4 py-6 sm:px-6 lg:px-8'
           }
         >
+          {/* Admin Maintenance Mode Banner */}
+          {appConfig.maintenanceMode && (
+            <div
+              role="alert"
+              className="mb-5 flex items-start gap-3 rounded-xl border border-amber-300 bg-amber-50 px-5 py-3.5 text-amber-950 shadow-xs dark:border-amber-800/70 dark:bg-amber-950/50 dark:text-amber-100"
+            >
+              <Wrench className="mt-0.5 h-5 w-5 shrink-0 text-amber-600 dark:text-amber-400" />
+              <div className="min-w-0">
+                <p className="text-xs font-bold uppercase tracking-wide">
+                  {lang === 'hi' ? 'मेंटेनेंस सूचना' : 'Maintenance Notice'}
+                </p>
+                <p className="mt-0.5 text-sm">{appConfig.maintenanceMessage}</p>
+              </div>
+            </div>
+          )}
+
+          {/* Admin Live Broadcast Announcement Banner */}
+          {appConfig.announcementEnabled &&
+            (appConfig.announcementTitle || appConfig.announcementBody) &&
+            dismissedAnnouncementKey !==
+              `${appConfig.announcementTitle}|${appConfig.announcementBody}` && (
+              <div
+                role="status"
+                className={`mb-5 flex items-start justify-between gap-3 rounded-xl border px-5 py-3.5 shadow-xs ${
+                  appConfig.announcementTone === 'warning'
+                    ? 'border-amber-300 bg-amber-50 text-amber-950 dark:border-amber-800/70 dark:bg-amber-950/45 dark:text-amber-100'
+                    : appConfig.announcementTone === 'success'
+                      ? 'border-emerald-300 bg-emerald-50 text-emerald-950 dark:border-emerald-800/70 dark:bg-emerald-950/45 dark:text-emerald-100'
+                      : 'border-blue-300 bg-blue-50 text-blue-950 dark:border-blue-800/70 dark:bg-blue-950/45 dark:text-blue-100'
+                }`}
+              >
+                <div className="flex items-start gap-3 min-w-0">
+                  <Megaphone className="mt-0.5 h-4.5 w-4.5 shrink-0 opacity-85" />
+                  <div className="min-w-0">
+                    {appConfig.announcementTitle && (
+                      <p className="text-xs font-bold">{appConfig.announcementTitle}</p>
+                    )}
+                    {appConfig.announcementBody && (
+                      <p className="mt-0.5 text-xs sm:text-sm opacity-90">
+                        {appConfig.announcementBody}
+                      </p>
+                    )}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setDismissedAnnouncementKey(
+                      `${appConfig.announcementTitle}|${appConfig.announcementBody}`
+                    )
+                  }
+                  aria-label="Dismiss announcement"
+                  className="shrink-0 rounded-lg p-1 opacity-70 hover:opacity-100"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+            )}
+
           {/* Interactive In-App Study Reminder Banner */}
           <AnimatePresence>
             {activeReminder && (
@@ -2257,35 +2476,68 @@ export default function App() {
               )}
 
               {activeView === 'mock' && (
-                <MockPlatformView
-                  lang={lang}
-                  userProfile={userProfile}
-                  onExamActiveChange={setMockExamFullscreen}
-                />
+                appConfig.mockTestsEnabled || isOwnerAdminUser(firebaseUser) ? (
+                  <MockPlatformView
+                    lang={lang}
+                    userProfile={userProfile}
+                    onExamActiveChange={setMockExamFullscreen}
+                  />
+                ) : (
+                  <section className="rounded-2xl border border-amber-200 bg-white p-8 text-center shadow-xs dark:border-amber-900/60 dark:bg-slate-900">
+                    <Wrench className="mx-auto h-8 w-8 text-amber-600" />
+                    <h2 className="mt-3 text-base font-bold text-slate-900 dark:text-white">
+                      {lang === 'hi'
+                        ? 'मॉक टेस्ट सेक्शन अस्थायी रूप से रुका हुआ है'
+                        : 'Mock Tests Temporarily Paused'}
+                    </h2>
+                    <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
+                      {lang === 'hi'
+                        ? 'एडमिन अपडेट कर रहे हैं। कृपया कुछ देर बाद फिर देखें।'
+                        : 'The administrator is updating this section. Please check back shortly.'}
+                    </p>
+                  </section>
+                )
               )}
 
               {activeView === 'groups' && (
-                <GroupStudyView
-                  lang={lang}
-                  userProfile={userProfile}
-                  firebaseUser={firebaseUser}
-                  authReady={authReady}
-                  authBusy={authBusy}
-                  cloudReady={cloudReady}
-                  records={records}
-                  focusSessions={focusSessions}
-                  stats={stats}
-                  onGoogleSignIn={handleGoogleSignIn}
-                  onPhoneSignIn={handleOpenPhoneSignIn}
-                  onLogGroupFocusSession={({ title, subject, durationMinutes }) =>
-                    handlePomodoroComplete({
-                      title,
-                      subject,
-                      durationMinutes,
-                      strictMode: false,
-                    })
-                  }
-                />
+                appConfig.groupStudyEnabled || isOwnerAdminUser(firebaseUser) ? (
+                  <GroupStudyView
+                    lang={lang}
+                    userProfile={userProfile}
+                    firebaseUser={firebaseUser}
+                    authReady={authReady}
+                    authBusy={authBusy}
+                    cloudReady={cloudReady}
+                    records={records}
+                    focusSessions={focusSessions}
+                    stats={stats}
+                    appConfig={appConfig}
+                    onGoogleSignIn={handleGoogleSignIn}
+                    onOpenAuthModal={handleOpenAuthModal}
+                    onLogGroupFocusSession={({ title, subject, durationMinutes }) =>
+                      handlePomodoroComplete({
+                        title,
+                        subject,
+                        durationMinutes,
+                        strictMode: false,
+                      })
+                    }
+                  />
+                ) : (
+                  <section className="rounded-2xl border border-amber-200 bg-white p-8 text-center shadow-xs dark:border-amber-900/60 dark:bg-slate-900">
+                    <Wrench className="mx-auto h-8 w-8 text-amber-600" />
+                    <h2 className="mt-3 text-base font-bold text-slate-900 dark:text-white">
+                      {lang === 'hi'
+                        ? 'ग्रुप स्टडी अस्थायी रूप से रुका हुआ है'
+                        : 'Group Study Temporarily Paused'}
+                    </h2>
+                    <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
+                      {lang === 'hi'
+                        ? 'एडमिन अपडेट कर रहे हैं। कृपया कुछ देर बाद फिर देखें।'
+                        : 'The administrator is updating this section. Please check back shortly.'}
+                    </p>
+                  </section>
+                )
               )}
 
               {activeView === 'discipline' && (
@@ -2386,7 +2638,8 @@ export default function App() {
                   onChangeTheme={handleRequestTheme}
                   onSaveProfile={handleSaveUserProfile}
                   onGoogleSignIn={handleGoogleSignIn}
-                  onPhoneSignIn={handleOpenPhoneSignIn}
+                  onOpenAuthModal={handleOpenAuthModal}
+                  appConfig={appConfig}
                   onGoogleSignOut={handleGoogleSignOut}
                   onEnableNotifications={handleEnableBrowserNotifications}
                   onToggleReminders={() => setRemindersEnabled((prev) => !prev)}
@@ -2448,11 +2701,17 @@ export default function App() {
         onStartQuickBreak={handleStartQuickBreak}
       />
 
-      <PhoneOtpModal
-        isOpen={phoneModalOpen}
+      <AuthOptionsModal
+        isOpen={authModalOpen}
         lang={lang}
-        onClose={() => setPhoneModalOpen(false)}
-        onVerified={handlePhoneVerified}
+        initialTab={authModalInitialTab}
+        initialEmailMode={authModalInitialEmailMode}
+        appConfig={appConfig}
+        googleBusy={authBusy}
+        onGoogleSignIn={handleGoogleSignIn}
+        onSaveProfilePartial={handleSaveProfilePartial}
+        onClose={() => setAuthModalOpen(false)}
+        onSignedIn={handleAuthModalSignedIn}
       />
     </div>
     </MotionConfig>

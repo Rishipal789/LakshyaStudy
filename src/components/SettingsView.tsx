@@ -11,12 +11,15 @@ import {
   Languages,
   Loader2,
   LogOut,
+  Mail,
   Moon,
+  Phone,
   RefreshCw,
   Settings2,
   Smartphone,
   Sun,
   User as UserIcon,
+  UserRound,
   X,
 } from 'lucide-react';
 import type { User as FirebaseUser } from 'firebase/auth';
@@ -33,6 +36,10 @@ import { formatMinutesCompact } from '../lib/focusBreakStorage';
 import { PWAInstallButton } from './PWAInstallButton';
 import { GoogleLogoIcon } from './GoogleAccountControl';
 import { AboutDeveloperSection } from './AboutDeveloperSection';
+import type { AuthEmailMode, AuthModalTab } from './AuthOptionsModal';
+import { DEFAULT_APP_CONFIG, type GlobalAppConfig } from '../lib/adminControl';
+import { ProfileAvatarPicker } from './ProfileAvatarPicker';
+import { isSafeAvatarUrl } from '../lib/userProfile';
 
 const QUICK_EXAM_SUGGESTIONS = [
   'UPSC CSE',
@@ -63,7 +70,8 @@ interface SettingsViewProps {
   onChangeTheme: (next: 'light' | 'dark') => void;
   onSaveProfile: (profile: UserProfile) => void;
   onGoogleSignIn: () => void;
-  onPhoneSignIn?: () => void;
+  onOpenAuthModal?: (tab: AuthModalTab, emailMode?: AuthEmailMode) => void;
+  appConfig?: GlobalAppConfig;
   onGoogleSignOut: () => void;
   onEnableNotifications: () => void;
   onToggleReminders: () => void;
@@ -87,7 +95,8 @@ export function SettingsView({
   onChangeTheme,
   onSaveProfile,
   onGoogleSignIn,
-  onPhoneSignIn,
+  onOpenAuthModal,
+  appConfig = DEFAULT_APP_CONFIG,
   onGoogleSignOut,
   onEnableNotifications,
   onToggleReminders,
@@ -97,6 +106,10 @@ export function SettingsView({
   const t = UI_TEXT[lang];
   const [nameDraft, setNameDraft] = useState(userProfile.name);
   const [examDraft, setExamDraft] = useState(userProfile.targetExam);
+  const [phoneDraft, setPhoneDraft] = useState(userProfile.phoneNumber || firebaseUser?.phoneNumber || '');
+  const [photoDraft, setPhotoDraft] = useState<string | undefined>(
+    isSafeAvatarUrl(userProfile.photoDataUrl) ? userProfile.photoDataUrl : undefined
+  );
   const [profileSaved, setProfileSaved] = useState(false);
   const [avatarFailed, setAvatarFailed] = useState(false);
   const [lightboxPhoto, setLightboxPhoto] = useState<{ src: string; name: string } | null>(null);
@@ -104,20 +117,33 @@ export function SettingsView({
   useEffect(() => {
     setNameDraft(userProfile.name);
     setExamDraft(userProfile.targetExam);
-  }, [userProfile.name, userProfile.targetExam]);
+    setPhoneDraft(userProfile.phoneNumber || firebaseUser?.phoneNumber || '');
+    setPhotoDraft(isSafeAvatarUrl(userProfile.photoDataUrl) ? userProfile.photoDataUrl : undefined);
+  }, [userProfile.name, userProfile.targetExam, userProfile.phoneNumber, userProfile.photoDataUrl, firebaseUser?.phoneNumber]);
+
+  const effectiveAccountAvatar = !avatarFailed
+    ? isSafeAvatarUrl(userProfile.photoDataUrl)
+      ? userProfile.photoDataUrl
+      : isSafeAvatarUrl(firebaseUser?.photoURL)
+        ? firebaseUser?.photoURL || ''
+        : ''
+    : '';
 
   useEffect(() => {
     setAvatarFailed(false);
-  }, [firebaseUser?.photoURL]);
+  }, [firebaseUser?.photoURL, userProfile.photoDataUrl]);
 
   const handleProfileSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const cleanedName = nameDraft.trim();
     const cleanedExam = examDraft.trim();
+    const cleanedPhone = phoneDraft.trim().slice(0, 24);
     if (!cleanedName || !cleanedExam) return;
     onSaveProfile({
       name: cleanedName,
       targetExam: cleanedExam,
+      ...(photoDraft ? { photoDataUrl: photoDraft } : {}),
+      ...(cleanedPhone ? { phoneNumber: cleanedPhone } : {}),
       updatedAt: new Date().toISOString(),
     });
     setProfileSaved(true);
@@ -137,8 +163,13 @@ export function SettingsView({
     todayIncomplete[0] ||
     null;
 
-  const contactLabel = (firebaseUser?.email || firebaseUser?.phoneNumber || '').trim();
-  const isPhoneOnly = Boolean(firebaseUser && !firebaseUser.email && firebaseUser.phoneNumber);
+  const isGuest = Boolean(firebaseUser?.isAnonymous);
+  const contactLabel = isGuest
+    ? lang === 'hi'
+      ? 'गेस्ट सेशन (सभी फीचर्स सक्रिय)'
+      : 'Guest session (full access)'
+    : (firebaseUser?.email || firebaseUser?.phoneNumber || '').trim();
+  const isPhoneOnly = Boolean(firebaseUser && !isGuest && !firebaseUser.email && firebaseUser.phoneNumber);
   const initialLetter = (firebaseUser?.displayName || contactLabel || 'U')
     .trim()
     .charAt(0)
@@ -205,17 +236,19 @@ export function SettingsView({
           {firebaseUser ? (
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex items-center gap-3.5 min-w-0">
-                {firebaseUser.photoURL && !avatarFailed ? (
+                {effectiveAccountAvatar ? (
                   <img
-                    src={firebaseUser.photoURL}
-                    alt={firebaseUser.displayName || 'Google account'}
+                    src={effectiveAccountAvatar}
+                    alt={userProfile.name || firebaseUser.displayName || 'Account avatar'}
                     referrerPolicy="no-referrer"
                     onError={() => setAvatarFailed(true)}
-                    className="h-12 w-12 shrink-0 rounded-full border border-slate-200 object-cover"
+                    className="h-12 w-12 shrink-0 rounded-full border border-slate-200 object-cover dark:border-slate-700"
                   />
                 ) : (
                   <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-blue-700 text-base font-bold text-white">
-                    {isPhoneOnly && !firebaseUser.displayName ? (
+                    {isGuest ? (
+                      <UserRound className="h-5 w-5" />
+                    ) : isPhoneOnly && !firebaseUser.displayName ? (
                       <Smartphone className="h-5 w-5" />
                     ) : (
                       initialLetter
@@ -225,7 +258,13 @@ export function SettingsView({
                 <div className="min-w-0">
                   <p className="truncate text-sm font-semibold text-slate-900">
                     {firebaseUser.displayName ||
-                      (isPhoneOnly ? t.phoneSignedInAsLabel : t.googleSignedInAsLabel)}
+                      (isGuest
+                        ? lang === 'hi'
+                          ? 'गेस्ट छात्र'
+                          : 'Guest Student'
+                        : isPhoneOnly
+                          ? t.phoneSignedInAsLabel
+                          : t.googleSignedInAsLabel)}
                   </p>
                   <p className="truncate text-xs text-slate-500">{contactLabel}</p>
                   <p className="mt-1 text-xs leading-relaxed text-slate-600">
@@ -257,33 +296,61 @@ export function SettingsView({
                   {t.googleWelcomeCardHint}
                 </p>
               </div>
-              <div className="flex shrink-0 flex-col gap-2 sm:flex-row">
-                <motion.button
-                  type="button"
-                  whileHover={{ scale: 1.03 }}
-                  whileTap={{ scale: 0.96 }}
-                  disabled={!authReady || authBusy}
-                  onClick={onGoogleSignIn}
-                  className="inline-flex min-h-[42px] shrink-0 items-center justify-center gap-2.5 rounded-lg border border-slate-300 bg-white px-5 py-2 text-sm font-semibold text-slate-900 shadow-2xs hover:bg-slate-50 disabled:opacity-60 whitespace-nowrap dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
-                >
-                  {authBusy ? (
-                    <Loader2 className="h-4 w-4 animate-spin text-blue-600" />
-                  ) : (
-                    <GoogleLogoIcon className="h-4 w-4 shrink-0" />
-                  )}
-                  <span>{t.googleSignInBtn}</span>
-                </motion.button>
-                {onPhoneSignIn && (
+              <div className="flex flex-wrap shrink-0 gap-2">
+                {appConfig.googleLoginEnabled && (
                   <motion.button
                     type="button"
                     whileHover={{ scale: 1.03 }}
                     whileTap={{ scale: 0.96 }}
                     disabled={!authReady || authBusy}
-                    onClick={onPhoneSignIn}
-                    className="inline-flex min-h-[42px] shrink-0 items-center justify-center gap-2 rounded-lg bg-blue-700 px-5 py-2 text-sm font-semibold text-white shadow-2xs hover:bg-blue-800 disabled:opacity-60 whitespace-nowrap dark:bg-blue-600 dark:text-white dark:hover:bg-blue-500"
+                    onClick={onGoogleSignIn}
+                    className="inline-flex min-h-[40px] shrink-0 items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-900 shadow-2xs hover:bg-slate-50 disabled:opacity-60 whitespace-nowrap dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
                   >
-                    <Smartphone className="h-4 w-4 shrink-0" />
-                    <span>{t.phoneSignInBtn}</span>
+                    {authBusy ? (
+                      <Loader2 className="h-4 w-4 animate-spin text-blue-600" />
+                    ) : (
+                      <GoogleLogoIcon className="h-4 w-4 shrink-0" />
+                    )}
+                    <span>{t.googleSignInBtn}</span>
+                  </motion.button>
+                )}
+                {onOpenAuthModal && appConfig.emailLoginEnabled && (
+                  <motion.button
+                    type="button"
+                    whileHover={{ scale: 1.03 }}
+                    whileTap={{ scale: 0.96 }}
+                    disabled={!authReady || authBusy}
+                    onClick={() => onOpenAuthModal('email')}
+                    className="inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 rounded-lg bg-blue-700 px-4 py-2 text-xs font-semibold text-white shadow-2xs hover:bg-blue-800 disabled:opacity-60 whitespace-nowrap dark:bg-blue-600 dark:text-white dark:hover:bg-blue-500"
+                  >
+                    <Mail className="h-3.5 w-3.5 shrink-0" />
+                    <span>{lang === 'hi' ? 'ईमेल लॉगिन' : 'Email'}</span>
+                  </motion.button>
+                )}
+                {onOpenAuthModal && appConfig.guestLoginEnabled && (
+                  <motion.button
+                    type="button"
+                    whileHover={{ scale: 1.03 }}
+                    whileTap={{ scale: 0.96 }}
+                    disabled={!authReady || authBusy}
+                    onClick={() => onOpenAuthModal('guest')}
+                    className="inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 rounded-lg bg-emerald-700 px-4 py-2 text-xs font-semibold text-white shadow-2xs hover:bg-emerald-800 disabled:opacity-60 whitespace-nowrap dark:bg-emerald-600 dark:text-white dark:hover:bg-emerald-500"
+                  >
+                    <UserRound className="h-3.5 w-3.5 shrink-0" />
+                    <span>{lang === 'hi' ? 'गेस्ट' : 'Guest'}</span>
+                  </motion.button>
+                )}
+                {onOpenAuthModal && appConfig.phoneLoginEnabled && (
+                  <motion.button
+                    type="button"
+                    whileHover={{ scale: 1.03 }}
+                    whileTap={{ scale: 0.96 }}
+                    disabled={!authReady || authBusy}
+                    onClick={() => onOpenAuthModal('phone')}
+                    className="inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50 px-4 py-2 text-xs font-semibold text-indigo-800 hover:bg-indigo-100 disabled:opacity-60 whitespace-nowrap dark:border-indigo-800/70 dark:bg-indigo-950/60 dark:text-indigo-200"
+                  >
+                    <Smartphone className="h-3.5 w-3.5 shrink-0" />
+                    <span>{lang === 'hi' ? 'OTP' : 'Phone OTP'}</span>
                   </motion.button>
                 )}
               </div>
@@ -314,10 +381,26 @@ export function SettingsView({
             </div>
 
             <form onSubmit={handleProfileSubmit} className="space-y-4 p-5">
+              <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3.5 dark:border-slate-700/70 dark:bg-slate-900/50">
+                <p className="mb-2 text-xs font-semibold text-slate-700 dark:text-slate-300">
+                  {lang === 'hi'
+                    ? 'प्रोफ़ाइल फ़ोटो (गेस्ट व सभी यूज़र्स के लिए)'
+                    : 'Profile Photo (for Guest & all users)'}
+                </p>
+                <ProfileAvatarPicker
+                  lang={lang}
+                  name={nameDraft}
+                  value={photoDraft}
+                  fallbackPhotoUrl={firebaseUser?.photoURL}
+                  onChange={setPhotoDraft}
+                  size="lg"
+                />
+              </div>
+
               <div>
                 <label
                   htmlFor="settings-name-input"
-                  className="mb-1.5 block text-xs font-medium text-slate-700"
+                  className="mb-1.5 block text-xs font-medium text-slate-700 dark:text-slate-300"
                 >
                   {t.welcomeNameLabel}
                 </label>
@@ -329,14 +412,36 @@ export function SettingsView({
                   value={nameDraft}
                   onChange={(e) => setNameDraft(e.target.value)}
                   placeholder={t.welcomeNamePlaceholder}
-                  className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/15"
+                  className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/15 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
                 />
               </div>
 
               <div>
                 <label
+                  htmlFor="settings-phone-input"
+                  className="mb-1.5 block text-xs font-medium text-slate-700 dark:text-slate-300"
+                >
+                  {lang === 'hi' ? 'मोबाइल नंबर (वैकल्पिक)' : 'Phone Number (optional)'}
+                </label>
+                <div className="relative">
+                  <Phone className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                  <input
+                    id="settings-phone-input"
+                    type="tel"
+                    inputMode="tel"
+                    maxLength={24}
+                    value={phoneDraft}
+                    onChange={(e) => setPhoneDraft(e.target.value)}
+                    placeholder="+91 98765 43210"
+                    className="w-full rounded-lg border border-slate-300 bg-white py-2.5 pl-9 pr-3.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/15 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label
                   htmlFor="settings-exam-input"
-                  className="mb-1.5 block text-xs font-medium text-slate-700"
+                  className="mb-1.5 block text-xs font-medium text-slate-700 dark:text-slate-300"
                 >
                   {t.welcomeExamLabel}
                 </label>

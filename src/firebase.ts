@@ -1,12 +1,17 @@
 import { initializeApp } from 'firebase/app';
 import {
+  createUserWithEmailAndPassword,
   getAuth,
   GoogleAuthProvider,
   RecaptchaVerifier,
+  sendPasswordResetEmail,
+  signInAnonymously,
   signInWithCredential,
+  signInWithEmailAndPassword,
   signInWithPhoneNumber,
   signInWithPopup,
   signOut,
+  updateProfile,
   type ConfirmationResult,
   type User,
 } from 'firebase/auth';
@@ -290,13 +295,93 @@ export async function signOutGoogleAccount(): Promise<void> {
 const E164_REGEX = /^\+[1-9][0-9]{7,14}$/;
 let activePhoneRecaptchaVerifier: RecaptchaVerifier | null = null;
 
+export const OWNER_ADMIN_EMAIL = 'rishilko55555@gmail.com';
+
+export type AuthProviderKind = 'google' | 'password' | 'phone' | 'anonymous' | 'other';
+
+export function isOwnerAdminUser(user: User | null | undefined): boolean {
+  if (!user || !user.email || !user.emailVerified) return false;
+  return user.email.trim().toLowerCase() === OWNER_ADMIN_EMAIL;
+}
+
+export function isGuestAuthUser(user: User | null | undefined): boolean {
+  return Boolean(user?.isAnonymous);
+}
+
+export function getAuthProviderType(user: User | null | undefined): AuthProviderKind {
+  if (!user) return 'other';
+  if (user.isAnonymous) return 'anonymous';
+  const ids = (user.providerData || []).map((p) => p.providerId);
+  if (ids.includes('google.com')) return 'google';
+  if (ids.includes('password')) return 'password';
+  if (ids.includes('phone')) return 'phone';
+  if (user.phoneNumber && !user.email) return 'phone';
+  if (user.email) return 'password';
+  return 'other';
+}
+
+export function getMaskedContactHint(user: User | null | undefined): string {
+  if (!user) return '';
+  if (user.isAnonymous) return 'Guest session';
+  if (user.email) {
+    const clean = user.email.trim();
+    const [local = '', domain = ''] = clean.split('@');
+    if (!domain) return '***';
+    const prefix = local.slice(0, Math.min(2, local.length));
+    return `${prefix}***@${domain}`;
+  }
+  if (user.phoneNumber) {
+    const digits = user.phoneNumber.trim();
+    if (digits.length <= 4) return '••••';
+    const head = digits.startsWith('+') ? digits.slice(0, 3) : '';
+    const tail = digits.slice(-4);
+    return `${head} ••••••${tail}`.trim();
+  }
+  return 'Verified account';
+}
+
 export function getAuthUserDisplayLabel(user: User | null | undefined): string {
   if (!user) return '';
+  if (user.isAnonymous) return 'Guest Student';
   return (user.email || user.phoneNumber || '').trim();
 }
 
 export function isPhoneAuthUser(user: User | null | undefined): boolean {
-  return Boolean(user && !user.email && user.phoneNumber);
+  return Boolean(user && !user.isAnonymous && !user.email && user.phoneNumber);
+}
+
+export async function signInWithEmailAccount(email: string, password: string): Promise<User> {
+  const cleanEmail = email.trim().toLowerCase();
+  const credential = await signInWithEmailAndPassword(auth, cleanEmail, password);
+  return credential.user;
+}
+
+export async function signUpWithEmailAccount(
+  email: string,
+  password: string,
+  displayName?: string
+): Promise<User> {
+  const cleanEmail = email.trim().toLowerCase();
+  const credential = await createUserWithEmailAndPassword(auth, cleanEmail, password);
+  const cleanName = (displayName || '').trim().slice(0, 60);
+  if (cleanName) {
+    try {
+      await updateProfile(credential.user, { displayName: cleanName });
+    } catch {
+      // non-fatal profile name update
+    }
+  }
+  return credential.user;
+}
+
+export async function sendAccountPasswordReset(email: string): Promise<void> {
+  const cleanEmail = email.trim().toLowerCase();
+  await sendPasswordResetEmail(auth, cleanEmail);
+}
+
+export async function signInAsGuestAccount(): Promise<User> {
+  const credential = await signInAnonymously(auth);
+  return credential.user;
 }
 
 export function normalizePhoneToE164(countryCode: string, localNumber: string): string | null {

@@ -46,6 +46,16 @@
           "type": "array",
           "description": "Saved custom YouTube Music focus stations (bounded to 20 items)."
         },
+        "photoDataUrl": {
+          "type": "string",
+          "maxLength": 35000,
+          "description": "Optional compressed square profile avatar JPEG data URL or safe https URL."
+        },
+        "phoneNumber": {
+          "type": "string",
+          "maxLength": 32,
+          "description": "Optional student mobile number entered by the user."
+        },
         "createdAt": {
           "type": "string",
           "format": "date-time",
@@ -834,6 +844,89 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "AppConfig": {
+      "title": "AppConfig",
+      "description": "Global feature toggles, sign-in method switches, maintenance mode, and live broadcast banner.",
+      "type": "object",
+      "properties": {
+        "maintenanceMode": { "type": "boolean" },
+        "maintenanceMessage": { "type": "string", "maxLength": 300 },
+        "announcementEnabled": { "type": "boolean" },
+        "announcementTitle": { "type": "string", "maxLength": 100 },
+        "announcementBody": { "type": "string", "maxLength": 300 },
+        "announcementTone": { "type": "string", "enum": ["info", "warning", "success"] },
+        "groupStudyEnabled": { "type": "boolean" },
+        "mockTestsEnabled": { "type": "boolean" },
+        "googleLoginEnabled": { "type": "boolean" },
+        "emailLoginEnabled": { "type": "boolean" },
+        "phoneLoginEnabled": { "type": "boolean" },
+        "guestLoginEnabled": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "maintenanceMode",
+        "maintenanceMessage",
+        "announcementEnabled",
+        "announcementTitle",
+        "announcementBody",
+        "announcementTone",
+        "groupStudyEnabled",
+        "mockTestsEnabled",
+        "googleLoginEnabled",
+        "emailLoginEnabled",
+        "phoneLoginEnabled",
+        "guestLoginEnabled",
+        "updatedAt"
+      ]
+    },
+    "UserDirectoryEntry": {
+      "title": "UserDirectoryEntry",
+      "description": "Owner-admin-only platform directory entry with profile photo, contact details (email/phone), and aggregate study activity (never stores passwords).",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "targetExam": { "type": "string", "maxLength": 100 },
+        "authProvider": { "type": "string", "enum": ["google", "password", "phone", "anonymous", "other"] },
+        "contactHint": { "type": "string", "maxLength": 80 },
+        "email": { "type": "string", "maxLength": 120, "description": "Full user email (readable strictly by verified owner admin and owning user)." },
+        "phoneNumber": { "type": "string", "maxLength": 32, "description": "Full user phone number (readable strictly by verified owner admin and owning user)." },
+        "photoDataUrl": { "type": "string", "maxLength": 35000, "description": "Optional compressed square avatar data URL or https URL." },
+        "platform": { "type": "string", "enum": ["web", "android_apk", "pwa"] },
+        "language": { "type": "string", "enum": ["hi", "en"] },
+        "totalStudyMinutes": { "type": "number", "minimum": 0, "maximum": 1000000 },
+        "currentStreak": { "type": "number", "minimum": 0, "maximum": 3650 },
+        "lastActiveAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "targetExam",
+        "authProvider",
+        "contactHint",
+        "platform",
+        "language",
+        "totalStudyMinutes",
+        "currentStreak",
+        "lastActiveAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminUserControl": {
+      "title": "AdminUserControl",
+      "description": "Admin-only account restriction status and internal moderation note.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "status": { "type": "string", "enum": ["active", "restricted"] },
+        "note": { "type": "string", "maxLength": 240 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "status", "note", "updatedAt"]
     }
   },
   "firestore": {
@@ -888,6 +981,18 @@
     "/studyGroups/{groupId}/messages/{messageId}": {
       "schema": { "$ref": "#/entities/StudyGroupMessage" },
       "description": "Live room chat, session check-ins, and peer cheers strictly restricted to group members."
+    },
+    "/appConfig/{configId}": {
+      "schema": { "$ref": "#/entities/AppConfig" },
+      "description": "Global feature toggles, sign-in method switches, maintenance mode, and live broadcast announcement banner (public get, admin-only write)."
+    },
+    "/userDirectory/{userId}": {
+      "schema": { "$ref": "#/entities/UserDirectoryEntry" },
+      "description": "Platform directory with display name, avatar, auth provider, email/phone contact (admin-only list, owner/admin get), platform, and aggregate study metrics (zero passwords)."
+    },
+    "/adminUserControls/{userId}": {
+      "schema": { "$ref": "#/entities/AdminUserControl" },
+      "description": "Owner-admin controlled account status (active/restricted) and internal moderation note."
     }
   }
 }

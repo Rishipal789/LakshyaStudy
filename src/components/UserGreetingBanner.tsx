@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { MoonStar, Pencil, Sun, Sunrise, Sunset } from 'lucide-react';
 import type { Language, UserProfile } from '../types';
 import { UI_TEXT } from '../i18n';
-import { getTimeBasedGreeting, type GreetingPeriod } from '../lib/userProfile';
+import { getTimeBasedGreeting, isSafeAvatarUrl, type GreetingPeriod } from '../lib/userProfile';
 
 interface UserGreetingBannerProps {
   lang: Language;
@@ -36,22 +36,28 @@ export function UserGreetingBanner({
 }: UserGreetingBannerProps) {
   const t = UI_TEXT[lang];
   const [now, setNow] = useState(() => new Date());
+  const [avatarFailed, setAvatarFailed] = useState(false);
 
   useEffect(() => {
     const id = window.setInterval(() => setNow(new Date()), 60_000);
     return () => window.clearInterval(id);
   }, []);
 
+  useEffect(() => {
+    setAvatarFailed(false);
+  }, [profile.photoDataUrl]);
+
   const greeting = getTimeBasedGreeting(lang, now);
+  const avatarSrc = !avatarFailed && isSafeAvatarUrl(profile.photoDataUrl) ? profile.photoDataUrl : '';
 
   const surfaceAccentClass =
     greeting.period === 'morning'
-      ? 'border-amber-200/90 from-amber-50 via-orange-50/50 to-white'
+      ? 'border-amber-200/90 from-amber-50 via-orange-50/50 to-white dark:border-amber-900/50 dark:from-amber-950/35 dark:via-slate-900 dark:to-slate-900'
       : greeting.period === 'afternoon'
-        ? 'border-blue-200/90 from-blue-50 via-indigo-50/45 to-white'
+        ? 'border-blue-200/90 from-blue-50 via-indigo-50/45 to-white dark:border-blue-900/50 dark:from-blue-950/35 dark:via-slate-900 dark:to-slate-900'
         : greeting.period === 'evening'
-          ? 'border-indigo-200/90 from-indigo-50 via-violet-50/45 to-white'
-          : 'border-violet-200/90 from-violet-50 via-indigo-50/45 to-white';
+          ? 'border-indigo-200/90 from-indigo-50 via-violet-50/45 to-white dark:border-indigo-900/50 dark:from-indigo-950/35 dark:via-slate-900 dark:to-slate-900'
+          : 'border-violet-200/90 from-violet-50 via-indigo-50/45 to-white dark:border-violet-900/50 dark:from-violet-950/35 dark:via-slate-900 dark:to-slate-900';
 
   const iconBoxClass =
     greeting.period === 'morning'
@@ -68,11 +74,21 @@ export function UserGreetingBanner({
       className={`mb-5 flex flex-col gap-3 rounded-xl border bg-gradient-to-r px-5 py-4 sm:flex-row sm:items-center sm:justify-between ${surfaceAccentClass}`}
     >
       <div className="flex min-w-0 items-start gap-3.5 sm:items-center">
-        <div
-          className={`mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl sm:mt-0 ${iconBoxClass}`}
-        >
-          <GreetingIcon period={greeting.period} className="h-5 w-5" />
-        </div>
+        {avatarSrc ? (
+          <img
+            src={avatarSrc}
+            alt={profile.name}
+            referrerPolicy="no-referrer"
+            onError={() => setAvatarFailed(true)}
+            className="mt-0.5 h-11 w-11 shrink-0 rounded-full border-2 border-white object-cover shadow-xs sm:mt-0 dark:border-slate-700"
+          />
+        ) : (
+          <div
+            className={`mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl sm:mt-0 ${iconBoxClass}`}
+          >
+            <GreetingIcon period={greeting.period} className="h-5 w-5" />
+          </div>
+        )}
 
         <div className="min-w-0">
           <h2 className="truncate text-base font-bold tracking-tight text-slate-900 sm:text-lg">

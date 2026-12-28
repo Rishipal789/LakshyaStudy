@@ -1852,10 +1852,19 @@ RULES:
       },
       appType: 'spa',
     });
+    app.use((req, _res, next) => {
+      if (req.path === '/admin' || req.path === '/admin/') {
+        req.url = '/admin.html';
+      }
+      next();
+    });
     app.use(vite.middlewares);
   } else {
     const distPath = path.resolve(__dirname, 'dist');
     app.use(express.static(distPath));
+    app.get(['/admin', '/admin/'], (_req, res) => {
+      res.sendFile(path.join(distPath, 'admin.html'));
+    });
     app.get('*', (_req, res) => {
       res.sendFile(path.join(distPath, 'index.html'));
     });

@@ -321,7 +321,7 @@ function buildUserAccountFields(
   ).slice(0, 80);
   const resolvedExam = (account.profile?.targetExam?.trim() || '').slice(0, 100);
 
-  return {
+  const base: Record<string, unknown> = {
     uid,
     name: resolvedName,
     targetExam: resolvedExam,
@@ -331,6 +331,15 @@ function buildUserAccountFields(
     unlockedBadges: sanitizeBadgesMap(account.unlockedBadges),
     savedYtMusicPresets: sanitizeYtPresets(account.savedYtMusicPresets),
   };
+  const photo = account.profile?.photoDataUrl?.trim();
+  if (photo && photo.length <= 35000 && (photo.startsWith('data:image/') || photo.startsWith('https://'))) {
+    base.photoDataUrl = photo;
+  }
+  const phone = account.profile?.phoneNumber?.trim();
+  if (phone) {
+    base.phoneNumber = phone.slice(0, 32);
+  }
+  return base;
 }
 
 function buildDailyRecordFields(uid: string, record: DailyStudyRecord) {
@@ -442,11 +451,23 @@ function parseUserAccountDoc(data: DocumentData): CloudUserAccountState {
   const name = typeof data.name === 'string' ? data.name.trim() : '';
   const targetExam = typeof data.targetExam === 'string' ? data.targetExam.trim() : '';
   const updatedAt = timestampToIso(data.updatedAt);
+  const photoDataUrl =
+    typeof data.photoDataUrl === 'string' &&
+    data.photoDataUrl.length <= 35000 &&
+    (data.photoDataUrl.startsWith('data:image/') || data.photoDataUrl.startsWith('https://'))
+      ? data.photoDataUrl
+      : undefined;
+  const phoneNumber =
+    typeof data.phoneNumber === 'string' && data.phoneNumber.trim()
+      ? data.phoneNumber.trim().slice(0, 32)
+      : undefined;
   const profile: UserProfile | null =
     name && targetExam
       ? {
           name,
           targetExam,
+          ...(photoDataUrl ? { photoDataUrl } : {}),
+          ...(phoneNumber ? { phoneNumber } : {}),
           updatedAt,
         }
       : null;
