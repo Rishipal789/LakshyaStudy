@@ -20,3 +20,11 @@
 10. **Immutable Field Tampering** (`UPDATE /users/uid_alice/notes/note_1` modifying `ownerId` or `createdAt`): Blocked by `affectedKeys().hasOnly(...)` and immutability checks.
 11. **Value / Resource Poisoning** (`UPDATE /users/uid_alice/notes/note_1` setting `title` to a 500-char string or `attachments` to 25 items): Blocked by `isValidStudyNote(incoming())` running on every update.
 12. **Unscoped Subcollection List** (`LIST /users/uid_bob/notes` as `uid_alice` or without `where('ownerId', '==', uid)`): Blocked by `isOwner(userId) && resource.data.ownerId == request.auth.uid`.
+
+## 3. Group Study Room Security Invariants
+1. **Zero PII in Shared Rooms**: `/studyGroups`, `/studyGroupCodes`, `/members`, and `/messages` never store emails, phone numbers, or private account data—only display name, target exam, UID, live presence timestamps, and study minutes.
+2. **Private Room Isolation**: `/studyGroups` `list` explicitly enforces `resource.data.visibility == 'public'`. `/studyGroupCodes` sets `allow list: if false` and allows `get` only on exact 6-char `[A-Z0-9]{6}` invite codes.
+3. **Join Code & Atomic Count Enforcement**: Creating `/members/{uid}` requires `joinCode` to match the parent group's `inviteCode` (`getAfter(...)`) and atomically increments `memberCount` inside the same `writeBatch`.
+4. **Member-Only Chat**: `/messages` `get`, `list`, and `create` strictly require `isGroupMember(groupId)` and `senderUid == request.auth.uid`. Messages are immutable (`allow update: if false`).
+5. **Bounded Leaderboard History**: `dailyHistory` maps are strictly bounded to `<= 35` keys and numeric totals are clamped (`todayMinutes <= 1440`, `weekMinutes <= 10080`, `monthMinutes <= 44640`).
+

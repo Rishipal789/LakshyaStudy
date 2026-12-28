@@ -22,6 +22,7 @@ import {
   Sun,
   Target,
   Timer,
+  Users,
   X,
 } from 'lucide-react';
 import { onAuthStateChanged, type User as FirebaseUser } from 'firebase/auth';
@@ -84,6 +85,7 @@ import { exportAppStateAsJson } from './lib/appBackup';
 import { RoutineView } from './components/RoutineView';
 import { SscPlan120View } from './components/SscPlan120View';
 import { MockPlatformView } from './components/MockPlatformView';
+import { GroupStudyView } from './components/GroupStudyView';
 import { DisciplineView } from './components/DisciplineView';
 import { ClassesView } from './components/ClassesView';
 import { FocusBreakView } from './components/FocusBreakView';
@@ -115,7 +117,13 @@ import {
   type FlashcardDeckMap,
 } from './lib/flashcardsStorage';
 import { loadSavedYtMusicPresets, saveSavedYtMusicPresets } from './lib/youtube';
-import { auth, signInWithGoogleAccount, signOutGoogleAccount } from './firebase';
+import {
+  auth,
+  isNativeAndroidApp,
+  signInWithGoogleAccount,
+  signOutGoogleAccount,
+  syncNativeSystemBars,
+} from './firebase';
 import {
   bootstrapUserCloudAccount,
   createCloudSyncTracker,
@@ -151,6 +159,7 @@ function loadInitialView(): AppView {
       view === 'today' ||
       view === 'plan120' ||
       view === 'mock' ||
+      view === 'groups' ||
       view === 'discipline' ||
       view === 'classes' ||
       view === 'focus' ||
@@ -211,7 +220,7 @@ export default function App() {
 
     setThorShift(payload);
 
-    // Flip the actual Light/Dark theme right on Thor's Stormbreaker thunderclap (~48% of 2.65s)
+    // Flip the actual Light/Dark theme right on the Thanos Infinity Gauntlet snap (~48% of 2.65s)
     thorSwapTimerRef.current = window.setTimeout(() => {
       setTheme(nextTheme);
       thorSwapTimerRef.current = null;
@@ -607,6 +616,10 @@ export default function App() {
       const code = (err as { code?: string })?.code || '';
       if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
         setAuthError(UI_TEXT[lang].googleAuthPopupClosed);
+      } else if (code === 'native/sha1-missing') {
+        setAuthError(UI_TEXT[lang].googleAuthApkSha1Error);
+      } else if (isNativeAndroidApp()) {
+        setAuthError(UI_TEXT[lang].googleAuthApkGenericError);
       } else {
         setAuthError(UI_TEXT[lang].googleAuthGenericError);
       }
@@ -641,6 +654,7 @@ export default function App() {
     if (themeMeta) {
       themeMeta.setAttribute('content', isDark ? '#060B16' : '#EEF3FB');
     }
+    syncNativeSystemBars(isDark);
   }, [theme]);
 
   useEffect(() => {
@@ -1412,6 +1426,15 @@ export default function App() {
       activeBarClass: 'bg-blue-700',
     },
     {
+      id: 'groups',
+      label: t.navGroups,
+      shortLabel: t.navGroupsShort,
+      icon: Users,
+      activeTabClass: 'text-cyan-800 bg-cyan-50/85',
+      activeIconClass: 'text-cyan-700',
+      activeBarClass: 'bg-cyan-700',
+    },
+    {
       id: 'discipline',
       label: t.navDiscipline,
       shortLabel: t.navDisciplineShort,
@@ -1701,7 +1724,7 @@ export default function App() {
       <div className="relative z-10 flex min-w-0 flex-1 flex-col">
         {/* Clean Top Bar: Left Tab Trigger/Title — Right ONLY Theme Mode + Add Target */}
         {!(activeView === 'mock' && mockExamFullscreen) && (
-        <header className="glass-chrome-header sticky top-0 z-20 border-b">
+        <header className="glass-chrome-header pt-safe-top sticky top-0 z-20 border-b">
           <div className="mx-auto flex h-14 max-w-[1320px] items-center justify-between gap-3 px-4 sm:px-6 lg:h-16 lg:px-8">
             {/* Left Zone: Mobile Left-Sidebar Trigger + Brand OR Desktop Active Tab Title */}
             <div className="flex min-w-0 items-center gap-2.5">
@@ -2198,6 +2221,29 @@ export default function App() {
                   lang={lang}
                   userProfile={userProfile}
                   onExamActiveChange={setMockExamFullscreen}
+                />
+              )}
+
+              {activeView === 'groups' && (
+                <GroupStudyView
+                  lang={lang}
+                  userProfile={userProfile}
+                  firebaseUser={firebaseUser}
+                  authReady={authReady}
+                  authBusy={authBusy}
+                  cloudReady={cloudReady}
+                  records={records}
+                  focusSessions={focusSessions}
+                  stats={stats}
+                  onGoogleSignIn={handleGoogleSignIn}
+                  onLogGroupFocusSession={({ title, subject, durationMinutes }) =>
+                    handlePomodoroComplete({
+                      title,
+                      subject,
+                      durationMinutes,
+                      strictMode: false,
+                    })
+                  }
                 />
               )}
 

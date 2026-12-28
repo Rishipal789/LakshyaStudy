@@ -523,7 +523,7 @@ export const MockAnalysisView: React.FC<MockAnalysisViewProps> = ({
                 onClick={() => setSubjectFilter('all')}
                 className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold cursor-pointer ${
                   subjectFilter === 'all'
-                    ? 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900'
+                    ? 'bg-slate-900 text-white dark:bg-blue-600 dark:text-white'
                     : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
                 }`}
               >
@@ -536,7 +536,7 @@ export const MockAnalysisView: React.FC<MockAnalysisViewProps> = ({
                   onClick={() => setSubjectFilter(sb.subject)}
                   className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold cursor-pointer ${
                     subjectFilter === sb.subject
-                      ? 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900'
+                      ? 'bg-slate-900 text-white dark:bg-blue-600 dark:text-white'
                       : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
                   }`}
                 >

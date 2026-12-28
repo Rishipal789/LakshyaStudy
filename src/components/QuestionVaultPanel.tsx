@@ -746,7 +746,7 @@ export const QuestionVaultPanel: React.FC<QuestionVaultPanelProps> = ({
           </div>
           <button
             type="submit"
-            className="rounded-xl bg-slate-900 dark:bg-slate-100 px-4 py-2 text-xs font-bold text-white dark:text-slate-900 cursor-pointer"
+            className="rounded-xl bg-slate-900 dark:bg-blue-600 px-4 py-2 text-xs font-bold text-white dark:text-white hover:bg-slate-800 dark:hover:bg-blue-500 cursor-pointer"
           >
             {lang === 'hi' ? 'खोजें' : 'Search'}
           </button>

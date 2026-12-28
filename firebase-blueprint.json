@@ -452,6 +452,388 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "JoinedGroupRef": {
+      "title": "JoinedGroupRef",
+      "description": "Lightweight index of a study group the user has created or joined, synced privately under their account.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "groupId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "examFocus": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 60
+        },
+        "inviteCode": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 6,
+          "pattern": "^[A-Z0-9]{6}$"
+        },
+        "visibility": {
+          "type": "string",
+          "enum": ["public", "private"]
+        },
+        "role": {
+          "type": "string",
+          "enum": ["owner", "member"]
+        },
+        "joinedAt": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "groupId",
+        "name",
+        "examFocus",
+        "inviteCode",
+        "visibility",
+        "role",
+        "joinedAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "StudyGroup": {
+      "title": "StudyGroup",
+      "description": "Shared competitive group study room metadata. Contains no personal emails or PII.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "description": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 240
+        },
+        "examFocus": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 60
+        },
+        "inviteCode": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 6,
+          "pattern": "^[A-Z0-9]{6}$"
+        },
+        "visibility": {
+          "type": "string",
+          "enum": ["public", "private"]
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "dailyGoalMinutes": {
+          "type": "number"
+        },
+        "memberCount": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "description",
+        "examFocus",
+        "inviteCode",
+        "visibility",
+        "ownerId",
+        "ownerName",
+        "dailyGoalMinutes",
+        "memberCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "StudyGroupCode": {
+      "title": "StudyGroupCode",
+      "description": "Exact 6-character invite code lookup document so private groups can be joined without allowing enumeration.",
+      "type": "object",
+      "properties": {
+        "inviteCode": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 6,
+          "pattern": "^[A-Z0-9]{6}$"
+        },
+        "groupId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "examFocus": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 60
+        },
+        "visibility": {
+          "type": "string",
+          "enum": ["public", "private"]
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "inviteCode",
+        "groupId",
+        "name",
+        "examFocus",
+        "visibility",
+        "ownerId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "StudyGroupMember": {
+      "title": "StudyGroupMember",
+      "description": "Member live study presence and daily, weekly, and monthly study totals inside a study group. Zero emails stored.",
+      "type": "object",
+      "properties": {
+        "groupId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "targetExam": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 60
+        },
+        "role": {
+          "type": "string",
+          "enum": ["owner", "member"]
+        },
+        "joinCode": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 6,
+          "pattern": "^[A-Z0-9]{6}$"
+        },
+        "isStudying": {
+          "type": "boolean"
+        },
+        "currentSubject": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 40
+        },
+        "currentTask": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 100
+        },
+        "sessionStartedAtMs": {
+          "type": "number"
+        },
+        "lastHeartbeatMs": {
+          "type": "number"
+        },
+        "todayKey": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "todayMinutes": {
+          "type": "number"
+        },
+        "weekKey": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "weekMinutes": {
+          "type": "number"
+        },
+        "monthKey": {
+          "type": "string",
+          "minLength": 7,
+          "maxLength": 7,
+          "pattern": "^[0-9]{4}-[0-9]{2}$"
+        },
+        "monthMinutes": {
+          "type": "number"
+        },
+        "currentStreak": {
+          "type": "number"
+        },
+        "dailyHistory": {
+          "type": "object",
+          "description": "Map of YYYY-MM-DD local date keys to total study minutes (bounded to 35 keys)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "groupId",
+        "uid",
+        "displayName",
+        "targetExam",
+        "role",
+        "joinCode",
+        "isStudying",
+        "currentSubject",
+        "currentTask",
+        "sessionStartedAtMs",
+        "lastHeartbeatMs",
+        "todayKey",
+        "todayMinutes",
+        "weekKey",
+        "weekMinutes",
+        "monthKey",
+        "monthMinutes",
+        "currentStreak",
+        "dailyHistory",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "StudyGroupMessage": {
+      "title": "StudyGroupMessage",
+      "description": "Lightweight encouragement, check-in, or chat message inside a study group room.",
+      "type": "object",
+      "properties": {
+        "groupId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "senderUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "senderName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "kind": {
+          "type": "string",
+          "enum": ["chat", "checkin", "cheer"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "groupId",
+        "id",
+        "senderUid",
+        "senderName",
+        "text",
+        "kind",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -486,6 +868,26 @@
     "/users/{userId}/breakSessions/{sessionId}": {
       "schema": { "$ref": "#/entities/BreakSessionLog" },
       "description": "Logged study break history."
+    },
+    "/users/{userId}/joinedGroups/{groupId}": {
+      "schema": { "$ref": "#/entities/JoinedGroupRef" },
+      "description": "Private list of study groups this user has created or joined for fast cross-device loading."
+    },
+    "/studyGroups/{groupId}": {
+      "schema": { "$ref": "#/entities/StudyGroup" },
+      "description": "Shared competitive group study room metadata (publicly discoverable if visibility is public; invite-code gated if private)."
+    },
+    "/studyGroupCodes/{inviteCode}": {
+      "schema": { "$ref": "#/entities/StudyGroupCode" },
+      "description": "Exact 6-character invite code lookup index (get-only, never listable)."
+    },
+    "/studyGroups/{groupId}/members/{memberId}": {
+      "schema": { "$ref": "#/entities/StudyGroupMember" },
+      "description": "Live study presence and daily/weekly/monthly study minutes leaderboard entries for each room member."
+    },
+    "/studyGroups/{groupId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/StudyGroupMessage" },
+      "description": "Live room chat, session check-ins, and peer cheers strictly restricted to group members."
     }
   }
 }

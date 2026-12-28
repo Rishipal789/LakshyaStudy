@@ -4,6 +4,7 @@ export type AppView =
   | 'today'
   | 'plan120'
   | 'mock'
+  | 'groups'
   | 'discipline'
   | 'classes'
   | 'focus'

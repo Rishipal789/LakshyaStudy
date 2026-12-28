@@ -47,6 +47,18 @@ jobs:
         working-directory: android
         run: ./gradlew assembleDebug --no-daemon
 
+      - name: Show Debug APK SHA-1 for Firebase Google Sign-In
+        working-directory: android
+        run: |
+          ./gradlew signingReport --no-daemon > /tmp/signing-report.txt || true
+          SHA1=$(grep -m1 "SHA1:" /tmp/signing-report.txt | awk '{print $2}')
+          echo "### Android Debug APK SHA-1 Fingerprint" >> "$GITHUB_STEP_SUMMARY"
+          echo "Add this SHA-1 to Firebase Console -> Project Settings -> Your Apps -> Android (com.lakshyastudy.app):" >> "$GITHUB_STEP_SUMMARY"
+          echo "\`\`\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "${SHA1:-Run ./gradlew signingReport locally to view SHA-1}" >> "$GITHUB_STEP_SUMMARY"
+          echo "\`\`\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "Debug SHA-1: ${SHA1}"
+
       - name: Upload LakshyaStudy APK artifact
         uses: actions/upload-artifact@v4
         with:
